@@ -2,7 +2,7 @@
 
 const badge = { host: null, button: null };
 
-function showBadge({ filled, agreements, todo }, onClick) {
+function showBadge({ filled, todo }, onClick) {
   if (!badge.host) {
     badge.host = document.createElement('div');
     badge.button = document.createElement('button');
@@ -15,10 +15,7 @@ function showBadge({ filled, agreements, todo }, onClick) {
     // Shadow root keeps the page's styles off the badge.
     badge.host.attachShadow({ mode: 'open' }).append(badge.button);
   }
-  const parts = [`Filled ${filled}`];
-  if (agreements) parts.push(`${agreements} ${agreements === 1 ? 'agreement' : 'agreements'} ticked`);
-  parts.push(`${todo} ${todo === 1 ? 'needs' : 'need'} you`);
-  const text = parts.join(' · ');
+  const text = `Filled ${filled} · ${todo} ${todo === 1 ? 'needs' : 'need'} you`;
   if (badge.button.textContent !== text) badge.button.textContent = text;
   if (!badge.host.isConnected) document.body.append(badge.host);
 }

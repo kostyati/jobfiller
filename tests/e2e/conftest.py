@@ -1,7 +1,10 @@
 import functools
 import hashlib
 import http.server
+import json
+import shutil
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -31,17 +34,48 @@ def playwright():
         yield p
 
 
+@pytest.fixture
+def copy(tmp_path):
+    """Copy of the extension that may already run on *.test: tests cannot answer Chrome's prompt."""
+    folder = tmp_path / "extension"
+    folder.mkdir()
+    for name in ("src", "icons"):
+        shutil.copytree(ROOT / name, folder / name)
+    manifest = json.loads((ROOT / "manifest.json").read_text())
+    manifest["host_permissions"] = ["http://*.test/*"]
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    return folder
+
+
 class Extension:
     """Browser with the unpacked extension. Any *.test hostname serves the fixtures."""
 
-    def __init__(self, context, port):
+    def __init__(self, context, port, folder):
         self.context = context
         self.port = port
         # Chrome derives an unpacked extension's id from its path.
-        digest = hashlib.sha256(str(ROOT).encode()).hexdigest()[:32]
+        digest = hashlib.sha256(str(folder).encode()).hexdigest()[:32]
         self.id = "".join(chr(ord("a") + int(c, 16)) for c in digest)
         self.admin = context.new_page()
         self.admin.goto(f"chrome-extension://{self.id}/src/popup/popup.html")
+        self.wait_until_ready()
+
+    def wait_until_ready(self):
+        self.admin.wait_for_function(
+            "async () => (await chrome.permissions.getAll()).origins.length === 0"
+            " || (await chrome.scripting.getRegisteredContentScripts()).length === 1"
+        )
+
+    def reload_extension(self):
+        """What an update does: the extension restarts while pages stay open."""
+        settings = self.context.new_page()
+        settings.goto("chrome://extensions")  # Chrome restarts unpacked extensions only in this mode
+        settings.evaluate("chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })")
+        self.admin.evaluate("setTimeout(() => chrome.runtime.reload(), 50)")
+        time.sleep(2)
+        self.admin = self.context.new_page()
+        self.admin.goto(f"chrome-extension://{self.id}/src/popup/popup.html")
+        self.wait_until_ready()
 
     def enable(self, site, on=True):
         self.admin.evaluate("([site, on]) => setSiteEnabled(site, on)", [site, on])
@@ -63,25 +97,43 @@ class Extension:
         page.goto(f"http://{site}:{self.port}/{fixture}")
         return page
 
-    def popup(self, url):
+    def popup(self, url, script=""):
+        """The popup as it looks on that page. Chrome's permission prompt is answered by `script`."""
         page = self.context.new_page()
-        page.add_init_script(f"chrome.tabs.query = async () => [{{ url: {url!r} }}]")
+        page.add_init_script(
+            "const query = chrome.tabs.query.bind(chrome.tabs);"
+            f"chrome.tabs.query = async () => (await query({{}})).filter((t) => t.url === {url!r})"
+            f".concat({{ url: {url!r} }});{script}"
+        )
         page.goto(f"chrome-extension://{self.id}/src/popup/popup.html")
         return page
 
 
-@pytest.fixture
-def ext(playwright, port, tmp_path):
+def launch(playwright, port, tmp_path, folder):
     context = playwright.chromium.launch_persistent_context(
-        str(tmp_path),
+        str(tmp_path / "profile"),
         channel="chromium",
         headless=True,
         args=[
-            f"--disable-extensions-except={ROOT}",
-            f"--load-extension={ROOT}",
+            f"--disable-extensions-except={folder}",
+            f"--load-extension={folder}",
             "--host-resolver-rules=MAP *.test 127.0.0.1",
         ],
     )
     context.set_default_timeout(8000)
-    yield Extension(context, port)
-    context.close()
+    return Extension(context, port, folder)
+
+
+@pytest.fixture
+def ext(playwright, port, tmp_path, copy):
+    extension = launch(playwright, port, tmp_path, copy)
+    yield extension
+    extension.context.close()
+
+
+@pytest.fixture
+def ext_without_access(playwright, port, tmp_path):
+    """The extension exactly as it is shipped, before the user has allowed any site."""
+    extension = launch(playwright, port, tmp_path, ROOT)
+    yield extension
+    extension.context.close()

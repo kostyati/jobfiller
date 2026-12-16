@@ -2,6 +2,9 @@
 // and learn from what the user enters.
 
 (() => {
+  if (window.jobFiller) return; // already loaded here
+  window.jobFiller = true;
+
   const SCAN_DELAY = 200;
   const MAX_FILLS_PER_KEY = 20; // stops endless refilling if a page keeps rebuilding a field
 
@@ -43,7 +46,8 @@
     ? widgetFills.has(field.slot)
     : field.els.some((el) => filled.get(el) === keyOf(field)));
   const keyOf = (field) => fieldKey(field.label, field.type);
-  const savable = (field) => !field.skip && !field.unnamed && !field.custom && !isSigningDate(field.label);
+  const isAgreementBox = (field) => field.type === 'checkbox' && isAgreement(field.context);
+  const savable = (field) => !isAgreementBox(field) && !field.skip && !field.unnamed && !field.custom && !isSigningDate(field.label);
 
   // Today unless the user gave a later date, or undefined if they cleared the field on this site.
   function knownStartDate() {
@@ -65,7 +69,6 @@
     if (!savable(field) || field.start) return undefined;
     const answer = findAnswer(answers, currentSite(), keyOf(field), field.label);
     if (answer) return answer.value === '' ? undefined : answer.value;
-    if (field.type === 'checkbox' && shouldAutoTick(field.context, field.required)) return true;
     return undefined;
   }
 
@@ -88,7 +91,7 @@
     if (field.type === 'checkbox') {
       // An unticked box is a valid answer, so only ask when one is clearly expected.
       if (isTouched(field) || answerFor(field) === false) return null;
-      return field.required ? 'todo' : null;
+      return field.required || isAgreementBox(field) ? 'todo' : null;
     }
     // Custom dropdowns do not show their value in the input, so trust that the user handled it.
     return field.custom && isTouched(field) ? null : 'todo';
@@ -96,15 +99,13 @@
 
   function render(fields) {
     const targets = new Map();
-    const counts = { filled: 0, agreements: 0, todo: 0 };
+    const counts = { filled: 0, todo: 0 };
     for (const field of fields) {
       const state = stateOf(field);
       if (!state) continue;
       targets.set(outlineTarget(field), state);
       if (state === 'todo') counts.todo++;
-      if (state === 'filled') {
-        counts[field.type === 'checkbox' && isConsent(field.context) ? 'agreements' : 'filled']++;
-      }
+      if (state === 'filled') counts.filled++;
     }
     for (const el of document.querySelectorAll('[data-jfa]')) {
       if (!targets.has(el)) el.removeAttribute('data-jfa');
@@ -376,6 +377,11 @@
   }
 
   const sync = async () => ((await isSiteEnabled(currentSite())) ? start() : stop());
+
+  // After an update of the extension, a new copy takes over from the one left in the page.
+  const REPLACED = 'jobfiller-replaced';
+  document.dispatchEvent(new Event(REPLACED));
+  document.addEventListener(REPLACED, stop, { once: true });
 
   chrome.storage.onChanged.addListener(async (changes) => {
     const ids = Object.keys(changes);

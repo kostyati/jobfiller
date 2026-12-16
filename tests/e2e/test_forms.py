@@ -124,25 +124,27 @@ def test_latest_edit_wins_and_cleared_stays_cleared(ext):
     mark(page, "#city", "todo")
 
 
-def test_agreements(ext):
+def test_agreements_are_left_to_the_user(ext):
     ext.enable("acme.test")
+    # Saved by an older version, which did keep them.
+    ext.save("acme.test", {"i agree to the terms of service|checkbox": True})
     page = ext.open("acme.test", "consent.html")
-    mark(page, "#terms", "filled")
-    mark(page, "#certify", "filled")
-    expect(page.locator("#sms")).not_to_be_checked()
-    expect(page.locator("#veteran")).not_to_be_checked()
-    mark(page, "#veteran", "todo")
-    expect(page.get_by_text(BADGE)).to_have_text("Filled 0 · 2 agreements ticked · 1 needs you")
+    for box in ("#terms", "#certify", "#veteran"):
+        mark(page, box, "todo")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 0 · 3 need you")
+    assert page.locator("input:checked").count() == 0
 
     page.locator("#certify").click()
     page.locator("#sms").click()
+    unmarked(page, "#certify")
     page.wait_for_timeout(500)
-    expect(page.locator("#certify")).not_to_be_checked()
 
+    # Marketing follows the earlier answer. Terms have to be accepted again.
     page = ext.open("acme.test", "consent.html")
     expect(page.locator("#sms")).to_be_checked()
-    mark(page, "#terms", "filled")
+    mark(page, "#certify", "todo")
     expect(page.locator("#certify")).not_to_be_checked()
+    expect(page.locator("#terms")).not_to_be_checked()
     assert page.evaluate("window.submitted") is None
 
 
@@ -183,6 +185,59 @@ def test_embedded_form_uses_the_page_switch(ext):
     unmarked(frame, "#first")
     page.wait_for_timeout(200)
     assert ext.answers("acme.test") == {"first name|text": "Alex"}
+
+
+def asked_for(popup):
+    return popup.evaluate("window.asked")
+
+
+ASK = "chrome.permissions.request = async ({ origins }) => { window.asked = origins; return %s; };"
+
+
+def test_nothing_runs_without_access(ext_without_access):
+    ext = ext_without_access
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "plain.html")
+    page.wait_for_timeout(1500)
+    assert page.locator("[data-jfa]").count() == 0
+
+    # Switched on without access shows as off, and refusing access keeps it off.
+    popup = ext.popup("http://acme.test/jobs/1", ASK % "false")
+    toggle = popup.get_by_role("switch")
+    expect(toggle).to_be_enabled()
+    expect(toggle).not_to_be_checked()
+    toggle.click()
+    expect(toggle).not_to_be_checked()
+    assert asked_for(popup) == ["http://acme.test/*"]
+    popup.wait_for_function("async () => !(await isSiteEnabled('acme.test'))")
+
+
+def test_switch_asks_for_the_embedded_form_too(ext):
+    page = ext.open("acme.test", "embed.html")
+    expect(page.frame_locator("#form").locator("#first")).to_be_visible()
+    popup = ext.popup(page.url, ASK % "true")
+    toggle = popup.get_by_role("switch")
+    toggle.click()
+    expect(toggle).to_be_checked()
+    popup.wait_for_function("window.asked")
+    hosts = {page.url.split("/")[2].split(":")[0], page.frames[1].url.split("/")[2].split(":")[0]}
+    assert len(hosts) == 2
+    assert set(asked_for(popup)) == {f"http://{host}/*" for host in hosts}
+
+
+def test_open_form_survives_an_update(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "plain.html")
+    mark(page, "#first", "todo")
+    ext.reload_extension()
+    page.bring_to_front()
+    page.locator("#first").click()
+    page.keyboard.type("Alex")
+    page.keyboard.press("Tab")
+    unmarked(page, "#first")
+    page.wait_for_timeout(700)
+    assert ext.answers("acme.test") == {"first name|text": "Alex"}
+    assert page.locator("[data-jfa=todo]").count() > 0
 
 
 def test_popup(ext):

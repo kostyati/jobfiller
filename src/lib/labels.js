@@ -60,10 +60,10 @@ const PERSONAL_FACT = /\b(disabilit\w+|veteran|citizen\w*|authori[sz]ed to work|
 
 const isPersonalFact = (text) => PERSONAL_FACT.test(text || '');
 
-// Should an agreement box the user has never seen be ticked for them?
-function shouldAutoTick(text, required) {
-  if (!isConsent(text) || isPersonalFact(text)) return false;
-  return required || !MARKETING.test(text);
+// Terms and declarations the user has to read and accept on every form. Marketing and
+// personal facts are ordinary questions, which follow the user's earlier answer.
+function isAgreement(text) {
+  return isConsent(text) && !isPersonalFact(text) && !MARKETING.test(text);
 }
 
 // Buttons that finish a page. Only used to notice the user's own click, never to press them.
@@ -73,7 +73,7 @@ const isFinishButton = (text) =>
 if (typeof module !== 'undefined') {
   module.exports = {
     cleanLabel, normalize, fieldKey, hasRequiredMark, splitIdentifier,
-    isSensitive, isSearch, isSigningDate, isConsent, shouldAutoTick, isFinishButton,
+    isSensitive, isSearch, isSigningDate, isAgreement, isFinishButton,
     isGenericLabel, isGeneratedId,
   };
 }

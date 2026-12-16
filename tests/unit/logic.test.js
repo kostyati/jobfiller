@@ -27,21 +27,20 @@ test('signing dates are recognised, other dates are not', () => {
   assert.ok(!L.isSigningDate('Available start date'));
 });
 
-test('agreements are ticked automatically', () => {
+test('agreements are recognized', () => {
   for (const s of ['I agree', 'I certify that the information is true and complete',
     'I have read and agree to the Privacy Policy', 'I hereby acknowledge the above'])
-    assert.ok(L.shouldAutoTick(s, false), s);
+    assert.ok(L.isAgreement(s), s);
 });
 
-test('marketing needs to be required, personal facts are never assumed', () => {
+test('marketing and personal facts are questions, not agreements', () => {
   const sms = 'I agree to receive text messages';
-  assert.ok(!L.shouldAutoTick(sms, false));
-  assert.ok(L.shouldAutoTick(sms, true));
-  assert.ok(!L.shouldAutoTick('I consent to being contacted about future opportunities', false));
+  assert.ok(!L.isAgreement(sms));
+  assert.ok(!L.isAgreement('I consent to being contacted about future opportunities'));
   for (const s of ['I certify that I am a protected veteran', 'I confirm I am at least 18',
     'I confirm I am authorized to work in the US'])
-    assert.ok(!L.shouldAutoTick(s, true), s);
-  assert.ok(!L.shouldAutoTick('I currently work here', true));
+    assert.ok(!L.isAgreement(s), s);
+  assert.ok(!L.isAgreement('I currently work here'));
 });
 
 const answer = (site, value, extra) =>

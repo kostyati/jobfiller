@@ -1,4 +1,4 @@
-# Job Form Assistant (Chrome Extension)
+# JobFiller (Chrome Extension)
 
 ## What it is
 A minimal Chrome extension that remembers the user's answers on job application forms and fills them in next time. The user always drives: they navigate and click Next/Submit themselves. When switched ON for a site, the extension fills fields it knows, highlights fields it doesn't, and learns from whatever the user types.
@@ -13,10 +13,10 @@ Full design: see `SPEC.md`.
 
 ## Core rules (never break these)
 - **Never click Next, Submit, Apply, or any other button that navigates or sends something.** The extension may only open dropdowns, pick options, tick checkboxes and radio buttons, and press Yes/No answer buttons. The user does a final review and submits.
-- **Record every answer the user gives.** Anything they click, select, mark or type as an answer must be saved, whatever the control is made of, except the sensitive fields below and signing dates. A missed answer is a bug: add a fixture and support the control.
+- **Record every answer the user gives.** Anything they click, select, mark or type as an answer must be saved, whatever the control is made of, except the sensitive fields below, signing dates and agreement boxes. A missed answer is a bug: add a fixture and support the control.
 - **Never overwrite a field that already has a value.** Fill empty fields only.
 - **Never store passwords** (`type=password`) or fields labeled SSN / social security / date of birth / bank / card. Skip them entirely.
-- **Agreement boxes** ("I agree", "I certify") are ticked automatically. Optional marketing boxes and personal facts (veteran, citizenship, age...) are ticked only if the user ticked the same one before.
+- **Agreement boxes** ("I agree", "I certify") are never ticked or saved, only outlined: the user must read and accept them on every form. Marketing boxes and personal facts (veteran, citizenship, age...) are ticked only if the user ticked the same one before.
 - **Long answers** (text areas) are filled only on the site where they were written.
 - **Skip file uploads** in MVP. Highlight them so the user attaches the resume manually.
 - **All data stays local.** No fetch/XHR to any remote host.
@@ -27,7 +27,8 @@ Full design: see `SPEC.md`.
 
 ## Conventions
 - Keep pure logic (label extraction, key building, matching) in `src/lib/` as plain functions so it is easy to unit test.
-- Content scripts are listed in order in `manifest.json` and share scope (no ES modules in content scripts, no bundler).
+- Content scripts are listed in order in `src/background.js` and share scope (no ES modules in content scripts, no bundler).
+- Site access is asked per site when the user switches it ON (`optional_host_permissions`). Never add fixed `host_permissions` or `content_scripts` matches.
 - Set input values with the native value setter + dispatch `input` and `change` events, so React/Angular-controlled forms register the value.
 - Use `async/await` with `chrome.storage.local`.
 - Small files, clear names, comments only where behavior is non-obvious.
@@ -37,6 +38,7 @@ Full design: see `SPEC.md`.
 ```
 manifest.json
 src/
+  background.js # loads the content scripts on sites the user has allowed
   lib/          # storage.js, labels.js (normalize + classify), matcher.js, dates.js (availability dates)
   content/      # fields.js (find, label, read, write), widgets.js (Workday and react-select dropdowns, search boxes, split dates), badge.js, content.js (fill, outline, learn, observe)
   popup/        # popup.html/js/css: ON/OFF toggle for the site, answer counter
@@ -49,5 +51,6 @@ tests/
 
 ## Commands
 - Load: chrome://extensions → Developer mode → Load unpacked → select repo root
+- Store package: `zip -r jobfiller.zip manifest.json src icons` (raise the version in `manifest.json` first)
 - Unit tests: `node --test tests/unit/*.test.js`
 - E2E tests: `.venv/bin/pytest -v tests/e2e` (setup: `python3 -m venv .venv && .venv/bin/pip install pytest playwright && .venv/bin/playwright install chromium`)

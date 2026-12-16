@@ -1,27 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Job Form Assistant",
-  "version": "0.7.1",
+  "name": "JobFiller",
+  "version": "0.8.0",
   "description": "Remembers your answers on job application forms and fills them in next time. Everything stays on your computer.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_popup": "src/popup/popup.html", "default_title": "Job Form Assistant" },
-  "permissions": ["storage", "unlimitedStorage", "activeTab"],
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "all_frames": true,
-      "run_at": "document_idle",
-      "css": ["src/content/content.css"],
-      "js": [
-        "src/lib/storage.js",
-        "src/lib/labels.js",
-        "src/lib/matcher.js",
-        "src/lib/dates.js",
-        "src/content/fields.js",
-        "src/content/widgets.js",
-        "src/content/badge.js",
-        "src/content/content.js"
-      ]
-    }
-  ]
+  "action": { "default_popup": "src/popup/popup.html", "default_title": "JobFiller" },
+  "permissions": ["storage", "unlimitedStorage", "activeTab", "scripting"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "src/background.js" }
 }

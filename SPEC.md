@@ -1,4 +1,4 @@
-# Job Form Assistant — Design Spec
+# JobFiller — Design Spec
 
 ## 1. Problem
 Applying to 10 jobs on the same company career site means filling out the same form 10 times. ~5 minutes each. The questions are 95% identical between job 1 and job 2.
@@ -43,7 +43,7 @@ Target: ~5 minutes per application → ~1 minute.
 ### Popup (toolbar icon)
 ```
 ┌──────────────────────────┐
-│ Job Form Assistant  [ON] │
+│ JobFiller           [ON] │
 │ careers.acme.com         │
 │ 23 answers saved         │
 └──────────────────────────┘
@@ -56,7 +56,7 @@ Target: ~5 minutes per application → ~1 minute.
 - **Green outline** = filled from memory
 - **Orange outline** = unknown, needs you
 - **Gray dashed outline** = skipped on purpose (file upload, password)
-- **Small badge**, bottom-right corner: `Filled 12 · 2 agreements ticked · 3 need you` (agreements shown only if there are any). Clicking it scrolls to the next orange field. Hidden when the extension is OFF or the page has no form fields.
+- **Small badge**, bottom-right corner: `Filled 12 · 3 need you`. Clicking it scrolls to the next orange field. Hidden when the extension is OFF or the page has no form fields.
 
 That's it. No other screens.
 
@@ -78,8 +78,8 @@ That's it. No other screens.
 - Availability dates ("Available to start", "Earliest start date"): filled with today's date, or with the user's own date while it is still ahead. One date is shared by all sites and written in each field's format (from its type, or a hint such as `MM/DD/YYYY`). On Workday all boxes of a date are typed digit by digit in one go, because Workday rejects a date that is left half entered; a date with an unknown part is not filled, and one the page rejects is taken out again. If the user clears it, it stays empty on that site. A plain "Start date" is a normal question, because in work history it means a past job.
 
 ### Agreement checkboxes
-- "I agree / certify / acknowledge..." boxes are ticked automatically, even the first time.
-- Optional marketing boxes (emails, texts, talent community) are ticked only if the user ticked the same one before.
+- "I agree / certify / acknowledge..." boxes are never ticked or saved, even if the user ticked the same one before. They get an orange outline, so the user reads and accepts the terms on every form.
+- Marketing boxes (emails, texts, talent community) are ticked only if the user ticked the same one before.
 - Personal facts ("I certify that I am a veteran / 18 / authorized to work") are never assumed; they follow the user's earlier answer.
 - If the user unticks a box, that is remembered.
 - The user reviews everything before clicking Submit.
@@ -153,10 +153,12 @@ One entry per site switch and per answer, so tabs saving at the same time cannot
 ## 8. Permissions
 - `storage`, `unlimitedStorage`
 - `activeTab` (lets the popup see which site you are on)
-- Content script on `<all_urls>` (career sites are everywhere). Does nothing unless the site is switched ON.
+- `scripting` (loads the form scripts on allowed sites, see `src/background.js`)
+- Site access is optional and asked per site, when the user switches it ON. The same question covers large frames from other sites, because many companies embed their job board's form. Until then no code runs on any page.
+- If access is refused or missing, the switch shows OFF.
+- Switching OFF stops everything on the site at once; the access itself can be removed in Chrome's extension settings.
+- After an update, the new version takes over in pages that are already open, so a form being filled in keeps recording.
 - No remote hosts, no `fetch`.
-
-(For a future Chrome Web Store release, consider switching to optional per-site permissions: "Enable on this site".)
 
 ---
 
@@ -175,7 +177,7 @@ Remaining low risks and mitigations:
 
 ## 9. Distribution
 - MVP: GitHub repo → user downloads → `chrome://extensions` → Developer mode → **Load unpacked**.
-- Later: Chrome Web Store (unlisted, $5 one-time fee) for one-click install and auto-updates.
+- Next: Chrome Web Store (unlisted first, then public) for one-click install and auto-updates. Texts for the listing are in `docs/store-listing.md`, the privacy policy is `PRIVACY.md`.
 - Works in Chrome, Edge, Brave (all Chromium).
 
 ---
@@ -211,7 +213,6 @@ Remaining low risks and mitigations:
 ## Phase 2
 - "Don't remember this field" per field
 - Optional resume attach from a stored file
-- Per-site permissions for Chrome Web Store release
 
 ## Phase 3
 - AI: suggest answers for new questions from saved answers + resume, user confirms
