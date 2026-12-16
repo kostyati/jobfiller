@@ -132,3 +132,11 @@ test('finish buttons', () => {
   for (const s of ['Next', 'Save and Continue', 'Submit application']) assert.ok(L.isFinishButton(s), s);
   for (const s of ['Back', 'Add Another', 'Upload', 'Sign In']) assert.ok(!L.isFinishButton(s), s);
 });
+
+test('dialing codes in country lists', () => {
+  assert.equal(M.withoutDialCode('Canada +1'), 'Canada');
+  assert.equal(M.withoutDialCode('Ukraine (+380)'), 'Ukraine');
+  assert.equal(M.withoutDialCode('+1'), '+1');
+  assert.equal(M.findOption(['Canada +1', 'United States +1'], 'USA'), 1);
+  assert.equal(M.findOption(['Canada +1', 'United States +1'], '+1'), -1);
+});

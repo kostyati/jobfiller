@@ -94,9 +94,12 @@ function findAnswer(answers, site, key, label) {
   );
 }
 
+// "Canada +1" -> "Canada": country lists for phone numbers add the dialing code.
+const withoutDialCode = (text) => String(text).trim().replace(/^(.*\p{L}.*?)\s*\(?\+\d{1,4}\)?$/u, '$1');
+
 // "Yes, I am" -> "yes", but not when the option adds a condition.
 function optionMeaning(text) {
-  const raw = String(text).trim();
+  const raw = withoutDialCode(text);
   const yesNo = /^(yes|no)\s*([,.;:(–—-]|$)/i.exec(raw);
   if (yesNo && !/\b(but|if|only|unless|except|with|without|not sure)\b/i.test(raw)) return yesNo[1].toLowerCase();
   const words = plainWords(raw);
@@ -118,4 +121,4 @@ function findOption(optionTexts, value) {
   return same.length === 1 ? same[0] : -1;
 }
 
-if (typeof module !== 'undefined') module.exports = { findAnswer, findOption, meaningOf };
+if (typeof module !== 'undefined') module.exports = { findAnswer, findOption, meaningOf, withoutDialCode };

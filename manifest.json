@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Form Assistant",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "Remembers your answers on job application forms and fills them in next time. Everything stays on your computer.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_popup": "src/popup/popup.html", "default_title": "Job Form Assistant" },
@@ -16,6 +16,7 @@
         "src/lib/storage.js",
         "src/lib/labels.js",
         "src/lib/matcher.js",
+        "src/lib/dates.js",
         "src/content/fields.js",
         "src/content/widgets.js",
         "src/content/badge.js",

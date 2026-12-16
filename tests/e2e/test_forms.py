@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 from playwright.sync_api import expect
 
@@ -347,3 +348,123 @@ def test_reworded_questions_at_another_company(ext):
     expect(page.locator("#auth")).to_have_value("1")
     mark(page, "#nosponsor", "todo")
     expect(page.locator("#nosponsor")).to_have_value("")
+
+
+def test_start_date_is_today_by_default(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "dates.html")
+    today = date.today()
+    mark(page, "#masked", "filled")
+    expect(page.locator("#masked")).to_have_value(today.strftime("%m/%d/%Y"))
+    assert page.evaluate("accepted") == today.strftime("%m/%d/%Y")
+    assert page.evaluate("opened") == 0  # the calendar did not pop up
+    expect(page.locator("#native")).to_have_value(today.isoformat())
+    expect(page.locator("#euro")).to_have_value(today.strftime("%d.%m.%Y"))
+    for field, form in {"#m": "%m", "#d": "%d", "#y": "%Y"}.items():
+        expect(page.locator(field)).to_have_value(today.strftime(form))
+    # No date format, a past job, and a birth date are not start dates.
+    mark(page, "#notice", "todo")
+    mark(page, "#job", "todo")
+    mark(page, "#dob", "skip")
+    page.locator("#next").click()
+    page.wait_for_timeout(300)
+    assert ext.answers("acme.test") == {}
+
+
+def test_later_start_date_is_reused_until_it_passes(ext):
+    ext.enable("acme.test")
+    ext.enable("other.test")
+    page = ext.open("acme.test", "dates.html")
+    mark(page, "#y", "filled")
+    type_into(page, "#masked", "02/01/2099")
+    page.wait_for_timeout(300)
+    assert ext.answers("acme.test") == {"available to start|date": "2099-02-01"}
+
+    page = ext.open("other.test", "dates.html")
+    expect(page.locator("#euro")).to_have_value("01.02.2099")
+    expect(page.locator("#y")).to_have_value("2099")
+
+    ext.save("acme.test", {"available to start|date": "2020-02-01"})
+    page = ext.open("acme.test", "dates.html")
+    expect(page.locator("#native")).to_have_value(date.today().isoformat())
+
+
+def test_start_date_from_a_calendar_or_split_boxes(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "dates.html")
+    mark(page, "#y", "filled")
+    page.locator("#calendar").click()
+    page.locator("#next").click()
+    page.wait_for_timeout(300)
+    assert ext.answers("acme.test") == {"available to start|date": "2099-03-04"}
+
+    for field, text in {"#m": "05", "#d": "06", "#y": "2098"}.items():
+        type_into(page, field, text)
+    page.wait_for_timeout(700)
+    assert ext.answers("acme.test") == {"available to start|date": "2098-05-06"}
+
+
+def test_cleared_start_date_stays_empty(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "dates.html")
+    mark(page, "#masked", "filled")
+    page.locator("#masked").click()
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Delete")
+    page.keyboard.press("Tab")
+    mark(page, "#masked", "todo")
+    page = ext.open("acme.test", "dates.html")
+    mark(page, "#masked", "todo")
+    expect(page.locator("#native")).to_have_value("")
+
+
+def pick_filtered(page, selector, typed, option):
+    page.locator(selector).click()
+    page.keyboard.type(typed)
+    page.get_by_role("option", name=option, exact=True).click()
+
+
+def test_filter_dropdowns_learn_then_fill(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "combobox.html")
+    # The whole control is outlined, not the tiny text box inside it.
+    expect(page.locator(".select__control[data-jfa=todo]")).to_have_count(4)
+    pick_filtered(page, "#degree", "", "Bachelor")
+    pick_filtered(page, "#adult", "", "Yes")
+    pick_filtered(page, "#country", "can", "Canada +1")
+    pick_filtered(page, "#school", "toronto", "University of Toronto")
+    pick_filtered(page, "#plain", "Java", "JavaScript")
+    page.keyboard.press("Tab")
+    page.wait_for_timeout(700)
+    expected = {
+        "degree|select": "Bachelor",
+        "are you over 18 years of age?|select": "Yes",
+        "country|select": "Canada",
+        "school|select": "University of Toronto",
+        "favorite language|select": "JavaScript",
+    }
+    assert ext.answers("acme.test") == expected
+
+    page = ext.open("acme.test", "combobox.html")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 5 · 0 need you", timeout=20000)
+    expect(page.locator(".select__single-value")).to_have_text(["Bachelor", "Yes", "+1", "University of Toronto"])
+    expect(page.locator("#plain")).to_have_value("JavaScript")
+    expect(page.get_by_role("listbox")).to_have_count(0)
+    assert page.evaluate("clicks") == 0
+
+    # Same "+1" on the page, different country.
+    pick_filtered(page, "#country", "united", "United States +1")
+    page.wait_for_timeout(700)
+    assert ext.answers("acme.test") == {**expected, "country|select": "United States"}
+
+
+def test_filter_dropdown_without_the_saved_option(ext):
+    ext.enable("acme.test")
+    ext.save("acme.test", {"school|select": "Atlantis College", "favorite language|select": "Cobol"})
+    page = ext.open("acme.test", "combobox.html")
+    page.wait_for_timeout(22000)
+    expect(page.locator("#school")).to_have_value("")
+    expect(page.locator("#plain")).to_have_value("")
+    mark(page, "#plain", "todo")
+    expect(page.get_by_role("listbox")).to_have_count(0)
+    assert ext.answers("acme.test") == {"school|select": "Atlantis College", "favorite language|select": "Cobol"}

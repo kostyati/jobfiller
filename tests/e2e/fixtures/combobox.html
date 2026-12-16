@@ -1,0 +1,76 @@
+<!DOCTYPE html><title>Greenhouse-style dropdowns</title>
+<style>.select__control{border:1px solid;width:300px;margin:10px} .select__input{border:0;width:2px;min-width:2px} [role=listbox]{border:1px solid}</style>
+<div id="fields"></div>
+<p><label for="plain">Favorite language</label> <input id="plain" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="plain-list"></p>
+<ul id="plain-list" role="listbox" hidden></ul>
+<button type="button" id="next">Next</button>
+<script>
+  window.clicks = 0;
+  next.onclick = () => window.clicks++;
+  const SCHOOLS = ['University of Ottawa', 'University of Toronto'];
+  const LISTS = {
+    degree: ['Associate', 'Bachelor', 'Master'],
+    adult: ['Yes', 'No'],
+    country: ['Canada +1', 'Ukraine +380', 'United States +1'],
+    school: null, // searched on a server: nothing is listed until something is typed
+  };
+  const LABELS = { degree: 'Degree', adult: 'Are you over 18 years of age?*', country: 'Country*', school: 'School' };
+  for (const [id, items] of Object.entries(LISTS)) {
+    const box = document.createElement('div');
+    box.innerHTML = `<label id="${id}-label" for="${id}">${LABELS[id]}</label><div class="shell"><span aria-live="polite"></span>
+      <div class="select__control"><div class="select__value-container"><div class="select__placeholder">Select...</div>
+      <div><input class="select__input" id="${id}" role="combobox" aria-autocomplete="list" aria-haspopup="true" aria-expanded="false"></div></div>
+      <button type="button" aria-label="Toggle flyout" tabindex="-1">v</button></div></div>`;
+    fields.append(box);
+    const input = box.querySelector('input');
+    const shell = box.querySelector('.shell');
+    let menu = null;
+    const close = () => { menu?.remove(); menu = null; input.setAttribute('aria-expanded', 'false'); };
+    const choose = (text) => {
+      box.querySelector('.select__placeholder, .select__single-value').outerHTML =
+        `<div class="select__single-value">${id === 'country' ? text.replace(/.* /, '') : text}</div>`;
+      box.querySelector('[aria-live]').textContent = `option ${text}, selected.`;
+      input.value = '';
+      close();
+    };
+    const open = () => {
+      close();
+      menu = document.createElement('div');
+      menu.className = 'select__menu';
+      menu.innerHTML = `<div role="listbox" id="${id}-listbox"></div>`;
+      shell.append(menu);
+      input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-controls', `${id}-listbox`);
+      const list = menu.firstChild;
+      const show = (all) => all.filter((t) => t.toLowerCase().includes(input.value.toLowerCase())).forEach((text) => {
+        const option = document.createElement('div');
+        option.setAttribute('role', 'option');
+        option.textContent = text;
+        option.onmousedown = (e) => e.preventDefault();
+        option.onclick = () => choose(text);
+        list.append(option);
+      });
+      if (items) show(items);
+      else if (input.value) setTimeout(() => show(SCHOOLS), 400);
+    };
+    // Like Greenhouse: the list reacts to the mouse button being released, not pressed.
+    box.querySelector('.select__control').onmouseup = () => { input.focus(); menu ? close() : open(); };
+    input.oninput = open;
+    input.onkeydown = (e) => { if (e.key === 'Escape') close(); };
+    input.onblur = () => { input.value = ''; close(); };
+  }
+
+  // A combobox that keeps its choice in the text box.
+  const list = document.getElementById('plain-list');
+  const hide = () => { list.hidden = true; plain.setAttribute('aria-expanded', 'false'); };
+  const fill = () => {
+    list.replaceChildren(...['Java', 'JavaScript', 'Python'].filter((t) => t.toLowerCase().includes(plain.value.toLowerCase())).map((t) => {
+      const li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = t;
+      li.onmousedown = (e) => e.preventDefault();
+      li.onclick = () => { plain.value = t; hide(); };
+      return li;
+    }));
+    list.hidden = false; plain.setAttribute('aria-expanded', 'true');
+  };
+  plain.onclick = fill; plain.oninput = fill; plain.onblur = hide;
+</script>

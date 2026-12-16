@@ -36,8 +36,8 @@ Full design: see `SPEC.md`.
 ```
 manifest.json
 src/
-  lib/          # storage.js, labels.js (normalize + classify), matcher.js
-  content/      # fields.js (find, label, read, write), widgets.js (Workday dropdowns, search boxes, split dates), badge.js, content.js (fill, outline, learn, observe)
+  lib/          # storage.js, labels.js (normalize + classify), matcher.js, dates.js (availability dates)
+  content/      # fields.js (find, label, read, write), widgets.js (Workday and react-select dropdowns, search boxes, split dates), badge.js, content.js (fill, outline, learn, observe)
   popup/        # popup.html/js/css: ON/OFF toggle for the site, answer counter
   answers/      # (not built yet) view, search, edit, delete; export/import
 icons/

@@ -45,9 +45,19 @@
   const keyOf = (field) => fieldKey(field.label, field.type);
   const savable = (field) => !field.skip && !field.custom && !isSigningDate(field.label);
 
+  // Today unless the user gave a later date, or undefined if they cleared the field on this site.
+  function knownStartDate() {
+    const saved = findAnswer(answers, currentSite(), START_KEY)?.value;
+    return saved === '' ? undefined : startDate(saved, toIso(new Date()));
+  }
+
   // Value to fill, or undefined if unknown.
   function answerFor(field) {
     if (!savable(field)) return undefined;
+    if (field.start) {
+      const iso = knownStartDate();
+      return iso && startDateText(field, iso);
+    }
     const answer = findAnswer(answers, currentSite(), keyOf(field), field.label);
     if (answer) return answer.value === '' ? undefined : answer.value;
     if (field.type === 'checkbox' && shouldAutoTick(field.context, field.required)) return true;
@@ -98,6 +108,8 @@
   }
 
   function canFill(field) {
+    // Never complete a date the user has started entering in separate boxes.
+    if (field.start && field.widget && dateParts(field.el).some((el) => touched.has(el))) return false;
     return (
       field.el.isConnected && isEmpty(field) && !isTouched(field) && !isFilled(field) && !watched.has(field.slot) &&
       (fillCounts.get(keyOf(field)) || 0) < MAX_FILLS_PER_KEY
@@ -169,6 +181,7 @@
   function watchWidget(event) {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     if (event.type === 'keydown') lastTyped = Date.now();
+    notePickedOption(event);
     const field = collectFields().find((f) => f.widget && widgetBox(f.el).contains(event.target) &&
       (f.widget !== 'date' || f.el === event.target));
     // Tabbing through a widget is not an answer.
@@ -181,6 +194,8 @@
   async function learnWidgets(fields) {
     for (const field of fields) {
       if (!field.widget || !watched.has(field.slot)) continue;
+      // Text still being typed into a filter box is not an answer yet.
+      if (field.widget === 'combo' && !reactSelectValue(field.el) && document.activeElement === field.el) continue;
       const value = readValue(field);
       if (!value || value === watched.get(field.slot)) continue;
       watched.set(field.slot, value);
@@ -209,7 +224,14 @@
   }
 
   async function remember(field, value) {
+    if (field.widget && isDialCode(value)) return;
     const site = currentSite();
+    if (field.start) {
+      const iso = value === '' ? '' : readStartDate(field);
+      const own = answers.find((a) => a.site === site && a.key === START_KEY);
+      if (iso !== null && iso !== own?.value) await store([toStartAnswer(iso)]);
+      return;
+    }
     const key = keyOf(field);
     const known = findAnswer(answers, site, key, field.label);
     if (value === '' && !known) return;
@@ -221,6 +243,11 @@
   const toAnswer = (field, value) => ({
     site: currentSite(), key: keyOf(field), label: field.label, type: field.type, value,
     weak: field.weak, updatedAt: new Date().toISOString(),
+  });
+
+  const toStartAnswer = (value) => ({
+    site: currentSite(), key: START_KEY, label: START_LABEL, type: 'date', value,
+    weak: false, updatedAt: new Date().toISOString(),
   });
 
   async function store(fresh) {
@@ -247,18 +274,29 @@
     const copies = new Map();
     for (const field of fields) copies.set(keyOf(field), (copies.get(keyOf(field)) || 0) + 1);
 
-    const fresh = fields.flatMap((field) => {
+    // Start dates are handled apart: one picked in a calendar changes the field without typing.
+    const fresh = fields.filter((field) => !field.start).flatMap((field) => {
       // Checkboxes: one the site ticked in advance is not the user's choice.
       // Repeated labels (work history): no way to tell which copy should be kept.
       if (!savable(field) || field.type === 'checkbox' || copies.get(keyOf(field)) > 1) return [];
       if (isFilled(field) && !isTouched(field)) return [];
       const value = readValue(field);
-      if (!value) return [];
+      if (!value || (field.widget && isDialCode(value))) return [];
       const known = findAnswer(answers, currentSite(), keyOf(field), field.label);
       return known?.value === value ? [] : [toAnswer(field, value)];
     });
+    const start = fields.filter((f) => f.start && savable(f)).map(readStartDate).find(Boolean);
+    if (start && start !== knownStartDate()) fresh.push(toStartAnswer(start));
     // One write, started right away: the page may be about to unload.
     if (fresh.length) store(fresh);
+  }
+
+  // Lists often do not open while the window is in the background (for example while the
+  // popup is open), so dropdowns get another chance when the user comes back.
+  function retryWidgets(event) {
+    if (event.target !== window) return;
+    widgetMisses = new Map();
+    scheduleScan();
   }
 
   const observer = new MutationObserver(scheduleScan);
@@ -274,6 +312,7 @@
     LEARN_EVENTS.forEach((type) => document.addEventListener(type, learn, true));
     WATCH_EVENTS.forEach((type) => document.addEventListener(type, watchWidget, true));
     FINISH_EVENTS.forEach((type) => document.addEventListener(type, learnPage, true));
+    window.addEventListener('focus', retryWidgets);
     observer.observe(document.documentElement, {
       childList: true, subtree: true,
       characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'disabled'],
@@ -289,6 +328,7 @@
     LEARN_EVENTS.forEach((type) => document.removeEventListener(type, learn, true));
     WATCH_EVENTS.forEach((type) => document.removeEventListener(type, watchWidget, true));
     FINISH_EVENTS.forEach((type) => document.removeEventListener(type, learnPage, true));
+    window.removeEventListener('focus', retryWidgets);
     document.querySelectorAll('[data-jfa]').forEach((el) => el.removeAttribute('data-jfa'));
     hideBadge();
   }

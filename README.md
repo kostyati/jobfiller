@@ -8,7 +8,7 @@ Career sites ask the same questions for every job. Fill in the form once, and on
 - **It learns as you type.** There is no profile to set up and no account.
 - **Your data stays on your computer.** The extension makes no network requests.
 
-> **Early version.** It works on ordinary web forms. Support for Workday's custom dropdowns and dates has been tested on sample forms, but not yet confirmed on real Workday sites. Always check the form before you submit it.
+> **Early version.** It works on ordinary web forms and Greenhouse-style dropdowns. Support for Workday's custom dropdowns and dates has been tested on sample forms, but not yet confirmed on real Workday sites. Always check the form before you submit it.
 
 ## Installation
 
@@ -50,6 +50,7 @@ Change it in the form. Your latest edit replaces the saved answer. Fields that a
 
 - **Agreement boxes are ticked automatically**, even the first time ("I agree", "I certify"). Read them before you submit. Optional marketing boxes and personal statements, such as veteran status or work authorization, are ticked only if you ticked the same one before.
 - **Short answers are shared between sites.** Your name or email saved on one site is filled in on any other site you switch on. Long answers are reused only on the site where you wrote them.
+- **Availability dates are filled with today's date.** If you enter a later date, it is reused until it passes. This applies to questions such as "Available to start" or "Earliest start date", not a plain "Start date", which often means a past job.
 - **Slightly different wording is recognized**, such as "Surname" and "Last name". When the match is not certain, the field is left for you.
 - **Greenhouse, Lever, Ashby and similar job boards** have a separate switch for each company.
 
@@ -65,7 +66,7 @@ Change it in the form. Your latest edit replaces the saved answer. Fields that a
 - There is no screen yet to view, delete, export or import saved answers.
 - Resumes and other files must be attached by hand.
 - Repeated fields, such as several "Company" boxes in work history, all get the same answer.
-- Some custom dropdowns are not supported. They are outlined in orange for you to fill in.
+- Some custom dropdowns are not supported yet. You fill those in yourself, and they may not be outlined.
 
 ## Development
 

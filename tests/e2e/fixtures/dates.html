@@ -1,0 +1,20 @@
+<!DOCTYPE html><title>Start dates</title>
+<p><label for="masked">Available to Start (required)</label>
+  <input id="masked" placeholder="MM/DD/YYYY" aria-haspopup="dialog"><button type="button" id="calendar">Calendar</button></p>
+<p><label for="native">Earliest start date</label> <input type="date" id="native"></p>
+<p><label for="euro">When can you start? (DD.MM.YYYY)</label> <input id="euro" value="__.__.____"></p>
+<div data-automation-id="formField-available"><label>Date Available*</label>
+  <div data-automation-id="dateInputWrapper"><input role="spinbutton" aria-label="Month" id="m" data-automation-id="dateSectionMonth-input" size="2">/<input role="spinbutton" aria-label="Day" id="d" data-automation-id="dateSectionDay-input" size="2">/<input role="spinbutton" aria-label="Year" id="y" data-automation-id="dateSectionYear-input" size="4"></div></div>
+<p><label for="notice">When can you start?</label> <input id="notice"></p>
+<p><label for="job">Start date</label> <input id="job" placeholder="MM/DD/YYYY"></p>
+<p><label for="dob">Date of Birth</label> <input id="dob" placeholder="MM/DD/YYYY"></p>
+<button type="button" id="next">Next</button>
+<script>
+  // Like many date pickers: the typed date counts only once the field is left.
+  window.accepted = '';
+  window.opened = 0;
+  masked.addEventListener('focus', () => window.opened++);
+  masked.addEventListener('focusout', () => { window.accepted = masked.value; });
+  // Picking in a calendar sets the value from a script.
+  calendar.onclick = () => { masked.value = '03/04/2099'; };
+</script>

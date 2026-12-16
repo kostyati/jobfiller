@@ -1,7 +1,8 @@
-// Workday-style controls that are not native form fields:
+// Dropdowns and dates that are not native form fields:
 //   'list'   a button that opens a listbox
 //   'prompt' a search box that adds the chosen options as tags
 //   'date'   one month/day/year box of a split date
+//   'combo'  a text box that filters a list (Greenhouse, react-select and similar)
 // Opening a list and clicking an option in it are the only clicks made here.
 
 const PROMPT_BOX = '[data-automation-id="multiSelectContainer"], [data-uxi-widget-type="multiselect"]';
@@ -24,15 +25,43 @@ function widgetKind(el) {
   if (el.tagName !== 'INPUT') return null;
   if (el.closest(PROMPT_BOX)) return 'prompt';
   if (/^dateSection/.test(el.dataset.automationId || '')) return 'date';
+  // Boxes that open a calendar or another dialog are not dropdowns.
+  if (isCombobox(el) && TEXT_TYPES.includes(el.type) && !dateFormat(el.placeholder) &&
+    !['dialog', 'grid', 'tree'].includes(el.getAttribute('aria-haspopup'))) return 'combo';
   return null;
 }
 
+// react-select shows the choice next to its text box; other comboboxes put it in the box itself.
+const reactSelectValue = (el) => el.closest('[class*="value-container"], [class*="ValueContainer"]');
+
+// Text box -> full text of the option picked last. Some dropdowns then show only a part of
+// it: Greenhouse turns "Canada +1" into "+1", which could be several countries.
+const pickedOptions = new WeakMap();
+
+function notePickedOption(event) {
+  const box = document.activeElement;
+  if (!box || widgetKind(box) !== 'combo') return;
+  const option = event.type === 'pointerdown'
+    ? visibleOptions().find((o) => o.contains(event.target))
+    : ['Enter', 'Tab'].includes(event.key) && document.getElementById(box.getAttribute('aria-activedescendant'));
+  if (option) pickedOptions.set(box, collapse(optionText(option)));
+}
+
+const isDialCode = (text) => /^\+\d{1,4}$/.test(text);
+
 // Part of the widget that is actually visible; the inputs themselves can be tiny or transparent.
-const widgetBox = (el) => el.closest(PROMPT_BOX) || el.closest(DATE_BOX) || el;
+const widgetBox = (el) =>
+  el.closest(PROMPT_BOX) || el.closest(DATE_BOX) || reactSelectValue(el)?.parentElement || el;
 
 // A button without type="button" would submit its form, so it is never treated as a dropdown.
 const isSafeListButton = (el) =>
   (el.type === 'button' || !el.form) && !el.closest('header, nav, [role=navigation], [role=menu]');
+
+// "month", "day" or "year" for one box of a split date.
+const datePart = (el) =>
+  /month|day|year/i.exec(`${el.dataset.automationId} ${el.getAttribute('aria-label')}`)?.[0].toLowerCase();
+
+const dateParts = (el) => [...(el.closest(DATE_BOX)?.querySelectorAll('input') || [el])];
 
 function widgetLabel(el, kind) {
   const box = el.closest(FIELD_BOX);
@@ -40,8 +69,7 @@ function widgetLabel(el, kind) {
   const question =
     (boxLabel && textOf(boxLabel)) || groupLabel(groupAround([el], (c) => c === el));
   if (kind === 'date') {
-    const part = /month|day|year/i.exec(`${el.dataset.automationId} ${el.getAttribute('aria-label')}`);
-    return `${cleanLabel(question || precedingText(widgetBox(el)))}: ${part ? part[0] : 'date'}`;
+    return `${cleanLabel(question || precedingText(widgetBox(el)))}: ${datePart(el) || 'date'}`;
   }
   // aria-label comes last: Workday puts the current value in it ("Select One Required").
   return ownLabelText(el) || question || precedingText(widgetBox(el)) || ariaLabel(el);
@@ -55,6 +83,16 @@ function readWidget(el, kind) {
   if (kind === 'prompt') {
     const tags = el.closest(PROMPT_BOX).querySelectorAll('[data-automation-id="selectedItem"]');
     return [...tags].map(tagText).filter(Boolean).join('\n');
+  }
+  if (kind === 'combo') {
+    const box = reactSelectValue(el);
+    if (!box) return collapse(el.value);
+    const tags = [...box.querySelectorAll('[class*="multi-value__label"]')];
+    const chosen = tags.length ? tags
+      : [...box.querySelectorAll('[class*="single-value"], [class*="singleValue"], [class*="multiValue"]')];
+    const shown = chosen.map((n) => collapse(n.textContent)).filter(Boolean).join('\n');
+    const picked = pickedOptions.get(el);
+    return isDialCode(shown) && picked?.endsWith(shown) ? withoutDialCode(picked) : shown;
   }
   const text = collapse(el.textContent);
   return PLACEHOLDER_OPTION.test(text) ? '' : text;
@@ -88,7 +126,7 @@ const optionText = (option) =>
   option.querySelector('[data-automation-label]')?.dataset.automationLabel || option.textContent;
 
 const visibleOptions = () =>
-  [...document.querySelectorAll('[role=option]')].filter(
+  [...document.querySelectorAll('[role=option], [id^="react-select-"][id*="-option-"]')].filter(
     (o) => isShown(o) && !o.querySelector('a[href]') && !o.closest('a[href]') &&
       !o.closest('[data-automation-id="selectedItemList"]') &&
       !o.querySelector('[data-automation-id="selectedItem"]')
@@ -148,6 +186,37 @@ async function chooseFromPrompt(el, value) {
   return Boolean(done);
 }
 
+async function chooseFromCombo(el, value) {
+  const isReactSelect = Boolean(reactSelectValue(el));
+  const isOpen = () => el.getAttribute('aria-expanded') === 'true';
+  const before = new Set(visibleOptions());
+  const find = () => matchingOption(el, value, before);
+
+  el.focus({ preventScroll: true });
+  await wait(50);
+  if (!isOpen()) press(widgetBox(el)); // some lists already open on focus
+  let option = await waitFor(find, 700);
+  if (!option && !el.readOnly) {
+    // Long lists (schools, cities) show the option only after a search.
+    setText(el, value);
+    option = await waitFor(find, 4000);
+  }
+  let done = false;
+  if (option) {
+    const old = isReactSelect ? readWidget(el, 'combo') : null;
+    pickedOptions.set(el, collapse(optionText(option)));
+    option.click();
+    done = await waitFor(() => (isReactSelect
+      ? readWidget(el, 'combo') !== old
+      : findOption([el.value], value) === 0), 1000);
+  }
+  // Text without a chosen option would look like an answer.
+  if (!done && el.value && !el.readOnly) setText(el, '');
+  if (isOpen()) pressKey(el, 'Escape', 27);
+  el.blur();
+  return Boolean(done);
+}
+
 async function writeWidget(el, kind, value) {
   if (kind === 'list') return chooseFromList(el, value);
   if (kind === 'date') {
@@ -157,6 +226,7 @@ async function writeWidget(el, kind, value) {
     return true;
   }
   let all = true;
-  for (const item of value.split('\n')) all = (await chooseFromPrompt(el, item)) && all;
+  const choose = kind === 'combo' ? chooseFromCombo : chooseFromPrompt;
+  for (const item of value.split('\n')) all = (await choose(el, item)) && all;
   return all;
 }
