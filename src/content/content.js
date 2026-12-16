@@ -20,7 +20,7 @@
   // Widgets fire no usable change events. Once the user operates one, its value is
   // compared on every scan: field slot -> last known value.
   const watched = new Map();
-  let widgetFills = new Set(); // field slots this script filled
+  const widgetFills = new Map(); // field slots this script filled -> element
   let widgetMisses = new Map(); // field slot -> failed tries, so a missing option is not retried forever
   let lastTyped = 0;
 
@@ -43,7 +43,7 @@
     ? widgetFills.has(field.slot)
     : field.els.some((el) => filled.get(el) === keyOf(field)));
   const keyOf = (field) => fieldKey(field.label, field.type);
-  const savable = (field) => !field.skip && !field.custom && !isSigningDate(field.label);
+  const savable = (field) => !field.skip && !field.unnamed && !field.custom && !isSigningDate(field.label);
 
   // Today unless the user gave a later date, or undefined if they cleared the field on this site.
   function knownStartDate() {
@@ -51,17 +51,34 @@
     return saved === '' ? undefined : startDate(saved, toIso(new Date()));
   }
 
+  // YYYY-MM-DD for start and signing dates. A signing date is always today and never saved.
+  function dateFor(field) {
+    if (field.skip || field.custom) return undefined;
+    if (field.today) return toIso(new Date());
+    return field.start ? knownStartDate() : undefined;
+  }
+
   // Value to fill, or undefined if unknown.
   function answerFor(field) {
-    if (!savable(field)) return undefined;
-    if (field.start) {
-      const iso = knownStartDate();
-      return iso && startDateText(field, iso);
-    }
+    const iso = dateFor(field);
+    if (iso) return startDateText(field, iso);
+    if (!savable(field) || field.start) return undefined;
     const answer = findAnswer(answers, currentSite(), keyOf(field), field.label);
     if (answer) return answer.value === '' ? undefined : answer.value;
     if (field.type === 'checkbox' && shouldAutoTick(field.context, field.required)) return true;
     return undefined;
+  }
+
+  // { year, month, day } for all boxes of a split date, or null unless every box is known.
+  function splitDateFor(parts) {
+    const iso = dateFor(parts[0]);
+    const [year, month, day] = iso ? iso.split('-').map(Number) : [];
+    const numbers = {};
+    for (const part of parts) {
+      const name = datePart(part.el);
+      numbers[name] = iso ? { year, month, day }[name] : Number(answerFor(part));
+    }
+    return parts.every((part) => numbers[datePart(part.el)] > 0) ? numbers : null;
   }
 
   // 'filled' | 'todo' | 'skip' | null (nothing to show)
@@ -108,8 +125,9 @@
   }
 
   function canFill(field) {
-    // Never complete a date the user has started entering in separate boxes.
-    if (field.start && field.widget && dateParts(field.el).some((el) => touched.has(el))) return false;
+    // Never complete a date that is already started in separate boxes.
+    if (field.widget === 'date' &&
+      dateParts(field.el).some((el) => touched.has(el) || /\d/.test(el.value))) return false;
     return (
       field.el.isConnected && isEmpty(field) && !isTouched(field) && !isFilled(field) && !watched.has(field.slot) &&
       (fillCounts.get(keyOf(field)) || 0) < MAX_FILLS_PER_KEY
@@ -121,7 +139,8 @@
       fillPage = location.href;
       fillCounts = new Map();
       widgetMisses = new Map();
-      widgetFills = new Set();
+      // Some sites only adjust the address of the same page, so what is still there counts.
+      for (const [slot, el] of widgetFills) if (!el.isConnected) widgetFills.delete(slot);
     }
     for (const field of fields) {
       const value = answerFor(field);
@@ -134,18 +153,24 @@
           continue;
         }
       }
-      if (!(await writeValue(field, value))) {
+      // The boxes of a split date only make sense together, so the first one fills them all.
+      const boxes = field.widget === 'date' ? dateParts(field.el) : [];
+      const group = boxes.length ? fields.filter((f) => boxes.includes(f.el)) : [field];
+      const numbers = boxes.length ? splitDateFor(group) : null;
+      if (boxes.length && !numbers) continue;
+      if (!(await (numbers ? writeSplitDate(field.el, numbers) : writeValue(field, value)))) {
         if (field.widget) {
-          widgetMisses.set(field.slot, (widgetMisses.get(field.slot) || 0) + 1);
+          for (const f of group) widgetMisses.set(f.slot, (widgetMisses.get(f.slot) || 0) + 1);
           scheduleScan(); // try once more even if the page does not change
         }
         continue;
       }
-      if (field.widget) widgetFills.add(field.slot);
+      if (field.widget) group.forEach((f) => widgetFills.set(f.slot, f.el));
       field.els.forEach((el) => filled.set(el, keyOf(field)));
       fillCounts.set(keyOf(field), (fillCounts.get(keyOf(field)) || 0) + 1);
       await delay(50 + Math.random() * 100);
       if (!running) return;
+      render(collectFields()); // dropdowns and dates are slow, so show progress
     }
   }
 
@@ -178,12 +203,29 @@
     }, SCAN_DELAY);
   }
 
+  // The widget the user is operating. Arrows, labels and other text right next to it count too.
+  function widgetAt(target) {
+    const fields = collectFields();
+    const inside = fields.find((f) => f.widget && (f.widget === 'date'
+      ? f.el === target
+      : f.els.some((el) => widgetBox(el).contains(target))));
+    if (inside || target.closest('button, a[href], [role=listbox], [role=option]')) return inside;
+    let box = target;
+    for (let depth = 0; depth < 5 && box && box !== document.body && box.tagName !== 'FORM'; depth++) {
+      const controls = [...box.querySelectorAll(CONTROLS)];
+      if (controls.length) {
+        return fields.find((f) => f.widget && f.widget !== 'date' && controls.every((c) => f.els.includes(c)));
+      }
+      box = box.parentElement;
+    }
+    return undefined;
+  }
+
   function watchWidget(event) {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     if (event.type === 'keydown') lastTyped = Date.now();
     notePickedOption(event);
-    const field = collectFields().find((f) => f.widget && widgetBox(f.el).contains(event.target) &&
-      (f.widget !== 'date' || f.el === event.target));
+    const field = widgetAt(event.target);
     // Tabbing through a widget is not an answer.
     if (!field || event.key === 'Tab') return;
     if (!watched.has(field.slot)) watched.set(field.slot, readValue(field));
@@ -197,7 +239,7 @@
       // Text still being typed into a filter box is not an answer yet.
       if (field.widget === 'combo' && !reactSelectValue(field.el) && document.activeElement === field.el) continue;
       const value = readValue(field);
-      if (!value || value === watched.get(field.slot)) continue;
+      if (value === watched.get(field.slot) || (!value && field.type !== 'checkbox')) continue;
       watched.set(field.slot, value);
       widgetFills.delete(field.slot);
       if (savable(field)) await remember(field, value);
@@ -315,7 +357,7 @@
     window.addEventListener('focus', retryWidgets);
     observer.observe(document.documentElement, {
       childList: true, subtree: true,
-      characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'disabled'],
+      characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'disabled', 'aria-checked', 'aria-pressed'],
     });
     scan();
   }

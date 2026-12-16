@@ -1,0 +1,48 @@
+<!DOCTYPE html><title>Controls built from plain elements</title>
+<style>.box{border:1px solid;width:300px;padding:4px;display:flex} .grow{flex:1} .hidden input{width:0;height:0;margin:0;appearance:none} .invisible{position:absolute;opacity:0} ul{border:1px solid}</style>
+<form onsubmit="window.submitted = true; return false">
+<div><div><p>Are you currently authorized to work in the United States?<span>*</span></p></div>
+  <div><div><div><div id="auth" role="radiogroup">
+    <div role="radio" tabindex="0" aria-labelledby="l1" aria-checked="false"><div class="hidden"><input type="radio" name="a" aria-hidden="true" tabindex="-1"></div><div id="l1"><p>Yes</p></div></div>
+    <div role="radio" tabindex="-1" aria-labelledby="l2" aria-checked="false"><div class="hidden"><input type="radio" name="a" aria-hidden="true" tabindex="-1"></div><div id="l2"><p>No</p></div></div>
+  </div></div></div><p>Clear selection</p></div></div>
+<div><div><p>Will you now or in the future require visa sponsorship for employment in the United States?<span>*</span></p></div>
+  <div><div><div><div><div class="box"><div class="grow"><div id="field-65" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="Select" tabindex="0"><p>Select</p></div></div><span id="arrow">v</span></div></div></div></div></div></div>
+<div><p>Notice period</p><div>
+  <div class="opt"><input type="radio" class="invisible" name="n" id="n1"><span>Two weeks</span></div>
+  <div class="opt"><input type="radio" class="invisible" name="n" id="n2"><span>One month</span></div></div></div>
+<div><span id="remote" role="checkbox" aria-checked="false" aria-label="Open to remote work" tabindex="0">[ ]</span></div>
+<div><button role="radio" aria-checked="false" id="unsafe">Submits the form</button></div>
+<div><label for="missing-id">Have you worked in finance?</label><div><button type="button" id="fin-yes" aria-pressed="false">Yes</button><button type="button" id="fin-no" aria-pressed="false">No</button><input type="checkbox" style="opacity:0" tabindex="-1" name="x"></div></div>
+<div><button type="button" id="bold" aria-pressed="false">Bold</button></div>
+<p><label for="langs">Languages</label> <select id="langs" multiple><option>English</option><option>French</option><option>Ukrainian</option></select></p>
+<p><label for="grad">Graduation month</label> <input type="month" id="grad"></p>
+<p><label for="gender">Gender</label> <select id="gender"><option value="">Choose one</option><option value="m">Male</option><option value="x">Choose not to disclose</option></select></p>
+</form>
+<script>
+  for (const r of document.querySelectorAll('div[role=radio]')) r.onclick = () =>
+    document.querySelectorAll('div[role=radio]').forEach((o) => o.setAttribute('aria-checked', String(o === r)));
+  for (const o of document.querySelectorAll('.opt')) o.onclick = (e) => { if (e.target.tagName !== 'INPUT') o.firstChild.click(); };
+  remote.onclick = () => remote.setAttribute('aria-checked', String(remote.getAttribute('aria-checked') !== 'true'));
+  for (const b of document.querySelectorAll('[aria-pressed]')) b.onclick = () =>
+    [...b.parentElement.querySelectorAll('[aria-pressed]')].forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+  const combo = document.getElementById('field-65');
+  let list = null;
+  const close = () => { list?.remove(); list = null; combo.setAttribute('aria-expanded', 'false'); };
+  combo.closest('.box').onclick = () => {
+    if (list) return close();
+    list = document.createElement('ul');
+    list.setAttribute('role', 'listbox');
+    list.id = 'field-65-list';
+    for (const text of ['Yes', 'No']) {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.textContent = text;
+      li.onclick = () => { combo.textContent = text; close(); };
+      list.append(li);
+    }
+    document.body.append(list);
+    combo.setAttribute('aria-controls', list.id);
+    combo.setAttribute('aria-expanded', 'true');
+  };
+</script>

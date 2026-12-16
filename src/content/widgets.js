@@ -1,5 +1,6 @@
 // Dropdowns and dates that are not native form fields:
-//   'list'   a button that opens a listbox
+//   'list'   a button or other element that opens a listbox
+//   'choice' a radio button or checkbox built from another element
 //   'prompt' a search box that adds the chosen options as tags
 //   'date'   one month/day/year box of a split date
 //   'combo'  a text box that filters a list (Greenhouse, react-select and similar)
@@ -21,8 +22,8 @@ async function waitFor(check, timeout) {
 }
 
 function widgetKind(el) {
-  if (el.tagName === 'BUTTON') return 'list';
-  if (el.tagName !== 'INPUT') return null;
+  if (['SELECT', 'TEXTAREA'].includes(el.tagName)) return null;
+  if (el.tagName !== 'INPUT') return isChoice(el) ? 'choice' : 'list';
   if (el.closest(PROMPT_BOX)) return 'prompt';
   if (/^dateSection/.test(el.dataset.automationId || '')) return 'date';
   // Boxes that open a calendar or another dialog are not dropdowns.
@@ -53,9 +54,9 @@ const isDialCode = (text) => /^\+\d{1,4}$/.test(text);
 const widgetBox = (el) =>
   el.closest(PROMPT_BOX) || el.closest(DATE_BOX) || reactSelectValue(el)?.parentElement || el;
 
-// A button without type="button" would submit its form, so it is never treated as a dropdown.
-const isSafeListButton = (el) =>
-  (el.type === 'button' || !el.form) && !el.closest('header, nav, [role=navigation], [role=menu]');
+// A button without type="button" would submit its form, so it is never clicked.
+const isSafeToClick = (el) =>
+  (el.tagName !== 'BUTTON' || el.type === 'button' || !el.form) && !el.closest('a[href], header, nav, [role=navigation], [role=menu]');
 
 // "month", "day" or "year" for one box of a split date.
 const datePart = (el) =>
@@ -72,7 +73,7 @@ function widgetLabel(el, kind) {
     return `${cleanLabel(question || precedingText(widgetBox(el)))}: ${datePart(el) || 'date'}`;
   }
   // aria-label comes last: Workday puts the current value in it ("Select One Required").
-  return ownLabelText(el) || question || precedingText(widgetBox(el)) || ariaLabel(el);
+  return ownLabelText(el) || question || labelledBy(el) || precedingText(widgetBox(el)) || ariaLabel(el);
 }
 
 const tagText = (tag) => collapse(tag.getAttribute('title')) || collapse(tag.textContent);
@@ -94,7 +95,8 @@ function readWidget(el, kind) {
     const picked = pickedOptions.get(el);
     return isDialCode(shown) && picked?.endsWith(shown) ? withoutDialCode(picked) : shown;
   }
-  const text = collapse(el.textContent);
+  if (el.hasAttribute('data-placeholder')) return '';
+  const text = collapse(el.textContent.replace(/\u200b/g, ''));
   return PLACEHOLDER_OPTION.test(text) ? '' : text;
 }
 
@@ -217,14 +219,76 @@ async function chooseFromCombo(el, value) {
   return Boolean(done);
 }
 
+// Types a number digit by digit, with a leading zero: Workday then moves on to the next box
+// by itself and does not pull the focus back.
+async function typeNumber(el, number) {
+  enter(el);
+  let typed = '';
+  for (const key of String(number).padStart(2, '0')) {
+    typed += key;
+    const keyCode = key.charCodeAt(0);
+    const options = { key, code: `Digit${key}`, keyCode, which: keyCode, bubbles: true, cancelable: true };
+    // As with a real key, the text goes in only if the page does not handle the key itself.
+    if (el.dispatchEvent(new KeyboardEvent('keydown', options))) setText(el, typed);
+    el.dispatchEvent(new KeyboardEvent('keyup', options));
+    await wait(30);
+  }
+  await wait(70);
+}
+
+async function clearNumber(el) {
+  if (!el.value) return;
+  enter(el);
+  pressKey(el, 'Backspace', 8);
+  if (el.value) setText(el, '');
+  await wait(70);
+}
+
+function enter(el) {
+  el.focus({ preventScroll: true });
+  // In a background window the browser sends no focus events.
+  if (!document.hasFocus()) el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  el.select();
+}
+
+function leave(el) {
+  const hadFocus = document.hasFocus() && document.activeElement === el;
+  el.blur();
+  if (!hadFocus) el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+}
+
+const hasDateError = (el) => /invalid date/i.test(el.closest(FIELD_BOX)?.textContent || '');
+
+// Fills all boxes of one date: numbers = { year, month, day }, as far as the date has them.
+// Workday checks the date as soon as the focus leaves it, rejects a half-entered one and then
+// mixes up its boxes. So the focus goes straight from box to box and leaves only at the end.
+// A date the page did not accept is taken out again.
+async function writeSplitDate(el, numbers) {
+  const box = el.closest(DATE_BOX);
+  const id = el.id;
+  // The page may rebuild the boxes while they are being filled.
+  const parts = () => {
+    const current = box?.isConnected ? box : document.getElementById(id)?.closest(DATE_BOX);
+    return current ? [...current.querySelectorAll('input')].filter((e) => datePart(e)) : [];
+  };
+  const count = parts().length;
+  const typed = () => parts().length === count && parts().every((e) => Number(e.value) === numbers[datePart(e)]);
+  const eachPart = async (action) => {
+    for (let i = 0; i < count; i++) if (parts()[i]) await action(parts()[i]);
+    const last = parts().find((e) => e === document.activeElement) || parts().at(-1);
+    if (last) leave(last);
+  };
+  if (!count || parts().some((e) => !numbers[datePart(e)])) return false;
+
+  await eachPart((part) => typeNumber(part, numbers[datePart(part)]));
+  await wait(150); // the page checks the date now
+  if (await waitFor(() => typed() && !hasDateError(parts()[0]), 2000)) return true;
+  await eachPart(clearNumber);
+  return false;
+}
+
 async function writeWidget(el, kind, value) {
   if (kind === 'list') return chooseFromList(el, value);
-  if (kind === 'date') {
-    el.focus({ preventScroll: true });
-    setText(el, value);
-    el.blur();
-    return true;
-  }
   let all = true;
   const choose = kind === 'combo' ? chooseFromCombo : chooseFromPrompt;
   for (const item of value.split('\n')) all = (await choose(el, item)) && all;

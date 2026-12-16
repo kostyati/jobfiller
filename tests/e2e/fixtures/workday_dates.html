@@ -1,0 +1,88 @@
+<!DOCTYPE html><title>Workday-style dates</title>
+<style>
+  .box { position: relative; display: inline-block; width: 40px; height: 20px; }
+  .box input { position: absolute; left: 0; width: 1px; transform: scale(.01); opacity: .01; }
+</style>
+<label for="name">Name</label> <input id="name"> <span id="stored"></span>
+<div id="root"></div>
+<script>
+  // Follows Workday's date field:
+  // - a hidden input per box, with the visible text in a separate element
+  // - a full box moves the focus to the next one; otherwise the current box keeps the focus
+  // - the date is checked once the focus leaves all boxes. A half-entered date is rejected, and
+  //   the boxes are then reloaded from what is left, read as year-month-day: "12" becomes the year
+  window.dates = {};
+  window.rejected = [];
+  const SIZE = { Month: 2, Day: 2, Year: 4 };
+  const MAX = { Month: 12, Day: 31, Year: 9999 };
+  const HINT = { Month: 'MM', Day: 'DD', Year: 'YYYY' };
+
+  function dateField(id, label, parts) {
+    const entered = Object.fromEntries(parts.map((p) => [p, '']));
+    let saved = '';
+    let current = 0;
+    const field = document.createElement('div');
+    field.dataset.automationId = `formField-${id}`;
+    field.innerHTML = `<fieldset><legend><label>${label}<abbr>*</abbr></label></legend>
+      <div id="${id}" role="group" data-automation-id="dateInputWrapper">${parts.map((p) =>
+        `<div class="box"><div aria-hidden="true" data-automation-id="dateSection${p}-display"></div><input role="spinbutton" aria-label="${p}" id="${id}-${p}" data-automation-id="dateSection${p}-input" value=""></div>`).join('/')}</div>
+      </fieldset><p class="error"></p>`;
+    root.append(field);
+    const wrapper = field.querySelector('[data-automation-id=dateInputWrapper]');
+    const inputs = parts.map((p) => document.getElementById(`${id}-${p}`));
+
+    const show = () => parts.forEach((p, i) => {
+      const value = entered[p] ? String(Number(entered[p])) : '';
+      if (inputs[i].value !== value) inputs[i].value = value;
+      inputs[i].previousElementSibling.textContent = value ? value.padStart(SIZE[p], '0') : HINT[p];
+    });
+    const keepFocus = () => {
+      if (wrapper.contains(document.activeElement) && document.activeElement !== inputs[current]) inputs[current].focus();
+    };
+
+    inputs.forEach((input, i) => {
+      const part = parts[i];
+      input.addEventListener('focus', () => input.select());
+      input.parentElement.addEventListener('click', () => { current = i; input.focus(); });
+      input.addEventListener('input', () => {
+        const text = input.value.slice(0, SIZE[part]);
+        const number = Math.min(parseInt(text, 10), MAX[part]);
+        entered[part] = Number.isNaN(number) ? '' : String(number);
+        const full = text.length === SIZE[part] || number * 10 > MAX[part];
+        setTimeout(() => {
+          if (full && i < parts.length - 1) { current = i + 1; inputs[current].focus(); }
+          show();
+          keepFocus();
+        });
+      });
+    });
+
+    wrapper.addEventListener('focusout', (event) => {
+      if (wrapper.contains(event.relatedTarget)) return;
+      current = 0;
+      const pad = (p) => (entered[p] ? entered[p].padStart(2, '0') : '');
+      const date = ['Year', 'Month', 'Day'].map(pad).filter(Boolean).join('-');
+      if (date === saved) return;
+      saved = date;
+      const wrong = (date && !parts.every(pad)) || (id === 'broken' && date);
+      setTimeout(() => {
+        dates[id] = wrong ? null : date;
+        const message = wrong ? `Error: Invalid Date: ${parts.map(pad).join('/')}` : '';
+        if (message) rejected.push(`${id}: ${message}`);
+        field.querySelector('.error').textContent = message;
+        const [year = '', month = '', day = ''] = date.split('-');
+        const read = { Year: year, Month: month, Day: day };
+        parts.forEach((p) => { entered[p] = read[p]; });
+        show();
+      }, 50);
+    });
+    show();
+  }
+
+  dateField('start', 'What is your desired start date?', ['Month', 'Day', 'Year']);
+  dateField('sign', 'Date', ['Month', 'Day', 'Year']);
+  dateField('from', 'From', ['Month', 'Year']);
+  dateField('to', 'To', ['Month', 'Year']);
+  dateField('broken', 'Date available', ['Month', 'Day', 'Year']);
+  document.getElementById('name').addEventListener('focusout', (e) => { stored.textContent = e.target.value; });
+</script>

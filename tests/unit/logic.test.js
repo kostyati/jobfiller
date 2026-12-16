@@ -140,3 +140,11 @@ test('dialing codes in country lists', () => {
   assert.equal(M.findOption(['Canada +1', 'United States +1'], 'USA'), 1);
   assert.equal(M.findOption(['Canada +1', 'United States +1'], '+1'), -1);
 });
+
+test('names that do not describe the question', () => {
+  for (const s of ['Select', 'Select...', 'Search', 'textbox', 'Please select one', 'Choose an option'])
+    assert.ok(L.isGenericLabel(s), s);
+  for (const s of ['Select your country', 'Gender', 'Type of degree']) assert.ok(!L.isGenericLabel(s), s);
+  for (const s of ['field-65', 'input_12', ':r1:', 'mui-42']) assert.ok(L.isGeneratedId(s), s);
+  for (const s of ['q77', 'first_name', 'address1', 'linkedin']) assert.ok(!L.isGeneratedId(s), s);
+});

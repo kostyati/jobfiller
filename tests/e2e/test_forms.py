@@ -80,7 +80,8 @@ def test_learns_then_fills_next_application(ext):
     mark(page, "#why", "filled")
     mark(page, "#auth", "filled")
     mark(page, "#start", "todo")
-    expect(page.get_by_text(BADGE)).to_have_text("Filled 10 · 2 need you")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 11 · 1 needs you")
+    expect(page.locator("#signed")).to_have_value(date.today().isoformat())
     expect(page.locator("#first")).to_have_value("Alex")
     expect(page.locator("#source")).to_have_value("2")
     expect(page.locator("#auth-yes")).to_be_checked()
@@ -468,3 +469,100 @@ def test_filter_dropdown_without_the_saved_option(ext):
     mark(page, "#plain", "todo")
     expect(page.get_by_role("listbox")).to_have_count(0)
     assert ext.answers("acme.test") == {"school|select": "Atlantis College", "favorite language|select": "Cobol"}
+
+
+def test_workday_dates_are_typed_and_stored(ext):
+    ext.enable("acme.test")
+    saved = {"name|text": "Alex", "from: month|text": "3", "from: year|text": "2023", "to: month|text": "7"}
+    ext.save("acme.test", saved)
+    page = ext.open("acme.test", "workday_dates.html")
+    today = date.today()
+    expected = {"Month": str(today.month), "Day": str(today.day), "Year": str(today.year)}
+    for field in ("start", "sign"):
+        mark(page, f"#{field}", "filled")
+        for part, value in expected.items():
+            expect(page.locator(f"#{field}-{part}")).to_have_value(value)
+        assert page.evaluate(f"dates.{field}") == today.isoformat()
+    mark(page, "#from", "filled")
+    assert page.evaluate("dates.from") == "2023-03"
+    expect(page.locator("#stored")).to_have_text("Alex")  # text counts only once the box is left
+
+    # A date the page does not accept is not left half filled.
+    page.wait_for_timeout(7000)
+    for part in expected:
+        expect(page.locator(f"#broken-{part}")).to_have_value("")
+    mark(page, "#broken", "todo")
+    # No other date was ever handed over half entered, also not one known only in part.
+    assert {r.split(":")[0] for r in page.evaluate("rejected")} == {"broken"}
+    expect(page.locator("#to-Month")).to_have_value("")
+
+    # The user's own date is learned, the signing date is not.
+    for field in ("start", "sign"):
+        page.locator(f".box:has(#{field}-Month)").click()
+        page.keyboard.type("05062098", delay=50)
+        page.keyboard.press("Tab")
+    page.wait_for_timeout(700)
+    assert page.evaluate("dates.start") == "2098-05-06"
+    assert ext.answers("acme.test") == {**saved, "available to start|date": "2098-05-06"}
+
+
+def test_controls_built_from_plain_elements(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "rippling.html")
+    mark(page, "#auth", "todo")
+    mark(page, "#field-65", "todo")
+    unmarked(page, "#unsafe")
+    page.locator("#l1").click()
+    page.locator("#arrow").click()  # next to the dropdown, not on it
+    page.get_by_role("option", name="No", exact=True).click()
+    page.get_by_text("One month").click()
+    page.locator("#remote").click()
+    page.locator("#fin-no").click()
+    page.locator("#bold").click()
+    page.locator("#langs option").nth(0).click()
+    page.locator("#langs option").nth(2).click(modifiers=["Control"])
+    page.locator("#grad").focus()
+    page.keyboard.type("Jun")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.type("2015")
+    page.keyboard.press("Tab")
+    choose(page, "#gender", "Choose not")
+    page.wait_for_timeout(700)
+    expected = {
+        "have you worked in finance?|radio": "No",
+        "languages|select": "English\nUkrainian",
+        "graduation month|month": "2015-06",
+        "gender|select": "Choose not to disclose",
+        "are you currently authorized to work in the united states?|radio": "Yes",
+        "will you now or in the future require visa sponsorship for employment in the united states?|select": "No",
+        "notice period|radio": "One month",
+        "open to remote work|checkbox": True,
+    }
+    assert ext.answers("acme.test") == expected
+
+    page = ext.open("acme.test", "rippling.html")
+    mark(page, "#auth", "filled")
+    mark(page, "#field-65", "filled")
+    expect(page.locator("[role=radio][aria-labelledby=l1]")).to_have_attribute("aria-checked", "true")
+    expect(page.locator("#field-65")).to_have_text("No")
+    expect(page.locator("#n2")).to_be_checked()
+    expect(page.locator("#fin-no")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#bold")).to_have_attribute("aria-pressed", "false")
+    expect(page.locator("#langs")).to_have_values(["English", "Ukrainian"])
+    expect(page.locator("#grad")).to_have_value("2015-06")
+    expect(page.locator("#gender")).to_have_value("x")
+    expect(page.locator("#remote")).to_have_attribute("aria-checked", "true")
+    assert page.evaluate("window.submitted") is None
+
+    # The site adjusts its address: what was filled stays marked.
+    page.evaluate("history.replaceState(null, '', '?step=application'); document.body.append('x')")
+    page.wait_for_timeout(800)
+    mark(page, "#field-65", "filled")
+
+    # A change of mind is recorded too.
+    page.locator("#l2").click()
+    page.locator("#remote").click()
+    page.wait_for_timeout(700)
+    saved = ext.answers("acme.test")
+    assert saved["are you currently authorized to work in the united states?|radio"] == "No"
+    assert saved["open to remote work|checkbox"] is False

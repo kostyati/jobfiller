@@ -12,7 +12,8 @@ Full design: see `SPEC.md`.
 - Tests: unit tests for pure logic (label extraction, normalization, matching) + end-to-end tests with **Playwright (Python, pytest)** loading the unpacked extension against local HTML fixture forms.
 
 ## Core rules (never break these)
-- **Never click Next, Submit, Apply, or any other button that navigates or sends something.** The extension may only open dropdowns, pick options, and tick checkboxes and radio buttons. The user does a final review and submits.
+- **Never click Next, Submit, Apply, or any other button that navigates or sends something.** The extension may only open dropdowns, pick options, tick checkboxes and radio buttons, and press Yes/No answer buttons. The user does a final review and submits.
+- **Record every answer the user gives.** Anything they click, select, mark or type as an answer must be saved, whatever the control is made of, except the sensitive fields below and signing dates. A missed answer is a bug: add a fixture and support the control.
 - **Never overwrite a field that already has a value.** Fill empty fields only.
 - **Never store passwords** (`type=password`) or fields labeled SSN / social security / date of birth / bank / card. Skip them entirely.
 - **Agreement boxes** ("I agree", "I certify") are ticked automatically. Optional marketing boxes and personal facts (veteran, citizenship, age...) are ticked only if the user ticked the same one before.

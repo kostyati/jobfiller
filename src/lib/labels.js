@@ -32,10 +32,18 @@ const SENSITIVE = new RegExp(
 const isSensitive = (text) =>
   SENSITIVE.test(text || '') || (/\bbank\b/i.test(text || '') && normalize(text).length <= 30);
 
+// Names of the control itself, not of the question: "Select...", "Search", "textbox".
+const isGenericLabel = (text) =>
+  /^(please )?(select|choose|search|pick|textbox|combobox|dropdown|type|open)( (one|an? option|an? value|here|to search|menu|\.+))*[ .…]*$/i.test(cleanLabel(text));
+
+// Ids numbered by the page ("field-65") can mean another question on the next application.
+const isGeneratedId = (id) =>
+  /^(form-?)?(field|input|select|textbox|combobox|checkbox|radio|mui|radix|headlessui|react-aria)?[-_:]*[«»:\w]{0,3}[-_:]*\d+[-_:»]*$/i.test(id || '') && !/^q\d/i.test(id);
+
 // Site search boxes are not application questions.
 const isSearch = (label) => /^(search|keywords?)\b/i.test(normalize(label));
 
-// A saved signing date would be wrong on every later application.
+// Always today's date. A saved one would be wrong on every later application.
 const isSigningDate = (label) =>
   /^(date|today'?s date|current date|(date signed|signature date|date of signature))$/.test(
     normalize(label).replace(/’/g, "'").replace(/: (month|day|year)$/, '')
@@ -66,5 +74,6 @@ if (typeof module !== 'undefined') {
   module.exports = {
     cleanLabel, normalize, fieldKey, hasRequiredMark, splitIdentifier,
     isSensitive, isSearch, isSigningDate, isConsent, shouldAutoTick, isFinishButton,
+    isGenericLabel, isGeneratedId,
   };
 }

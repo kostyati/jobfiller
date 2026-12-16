@@ -9,7 +9,7 @@ A Chrome extension that remembers what you typed on a career site and fills it i
 ## 3. Design principles
 - **Simple tool for a simple job.** One switch. No setup wizard, no profile form, no accounts.
 - **The user drives.** The extension never navigates, never clicks Next/Submit, never sends anything.
-- **Learn by watching.** There is no separate "record" step. Whatever the user types while the extension is ON gets remembered.
+- **Learn by watching.** There is no separate "record" step. While the extension is ON, whatever the user clicks, selects, marks or types as an answer **must be recorded**, whatever the control is made of. An answer that is not recorded is a bug. The only exceptions are passwords, SSN, date of birth, bank and card details, signing dates, files, and fields with nothing that tells what is asked.
 - **Local and private.** Everything lives in `chrome.storage.local` on the user's machine.
 
 ---
@@ -69,11 +69,13 @@ That's it. No other screens.
 - Skipped: `password`, `hidden`, `file` (highlighted gray), sensitive labels (SSN, social security, date of birth, bank, card number).
 - Workday controls: button dropdowns, search boxes that add tags, and split month/day/year dates. The extension opens the list and picks the saved option; if the option is missing it closes the list and leaves the field orange.
 - Dropdowns with a filter box (Greenhouse, react-select and similar): learned and filled. The extension opens the list, searches for the saved answer if it is not shown, and picks it. If there is no such option, the box is cleared and stays orange. A country shown only as its dialing code ("+1") is saved by the name of the option picked.
-- Other custom dropdowns: not recognized, or highlighted orange.
+- Radio buttons, checkboxes and dropdowns built from other elements (Rippling, Radix, MUI and similar) are recognized by their accessibility roles, learned and filled like native ones. Hidden native radio buttons count if their text is visible.
+- Questions answered with a pair of Yes and No buttons (Ashby) work like radio buttons.
+- Dropdowns without any such role: not recognized yet.
 - Text-like inputs (text, email, tel, url, number) share the type `text`, so "Email" matches across sites.
 - Ignored: search boxes, and invisible text inputs (possible bot traps).
-- "Today's date" / signature date: highlighted, never remembered.
-- Availability dates ("Available to start", "Earliest start date"): filled with today's date, or with the user's own date while it is still ahead. One date is shared by all sites and written in each field's format (from its type, or a hint such as `MM/DD/YYYY`). If the user clears it, it stays empty on that site. A plain "Start date" is a normal question, because in work history it means a past job.
+- "Date" / "Today's date" / signature date: filled with today's date, never remembered.
+- Availability dates ("Available to start", "Earliest start date"): filled with today's date, or with the user's own date while it is still ahead. One date is shared by all sites and written in each field's format (from its type, or a hint such as `MM/DD/YYYY`). On Workday all boxes of a date are typed digit by digit in one go, because Workday rejects a date that is left half entered; a date with an unknown part is not filled, and one the page rejects is taken out again. If the user clears it, it stays empty on that site. A plain "Start date" is a normal question, because in work history it means a past job.
 
 ### Agreement checkboxes
 - "I agree / certify / acknowledge..." boxes are ticked automatically, even the first time.
