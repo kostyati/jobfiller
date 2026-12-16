@@ -46,7 +46,10 @@ Remembers the user's answers on job application forms and fills them in on later
 
 Declare: personally identifiable information, and website content (form questions and answers). Everything is stored locally and never sent anywhere. Confirm all three Limited Use statements.
 
-## Pictures still needed
+## Pictures
 
-- At least one screenshot, 1280x800 or 640x400, of a form with green and orange outlines. Use made-up data.
-- Small promotional tile, 440x280.
+In `docs/store/`, made from a sample form with made-up data. To make them again after a design change: `.venv/bin/python docs/store/make_images.py`.
+
+- Screenshots, 1280x800: `screenshot-1.png`, `screenshot-2.png`, `screenshot-3.png`
+- Small promotional tile: `promo-440x280.png`
+- Store icon, 128x128: `icons/icon128.png`

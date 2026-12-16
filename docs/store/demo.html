@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Apply: Product Designer</title>
+<style>
+  body { margin: 0; background: #fff; color: #1d2329; font: 15px/1.4 system-ui, sans-serif; }
+  form { padding: 26px 34px 120px; }
+  h1 { font-size: 23px; margin: 0; } .sub { color: #626b76; margin: 2px 0 20px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 24px; }
+  .wide { grid-column: 1 / -1; }
+  .field > label, .q { display: block; font-weight: 600; font-size: 13.5px; margin-bottom: 5px; }
+  input:not([type=checkbox]):not([type=radio]), select, textarea { box-sizing: border-box; width: 100%; height: 38px; padding: 8px 10px; border: 1px solid #b9c0c9; border-radius: 6px; font: inherit; background: #fff; color: inherit; }
+  textarea { height: 74px; resize: none; } input[type=file] { height: 42px !important; }
+  .check { display: flex; gap: 10px; align-items: center; } .check input { width: 17px; height: 17px; margin: 0; }
+  h2 { font-size: 17px; margin: 26px 0 14px; }
+</style>
+<form onsubmit="return false">
+  <h1>Product Designer</h1><div class="sub">Northwind Example Co. · Remote</div>
+  <div class="grid">
+    <div class="field"><label for="a">First name</label><input id="a"></div>
+    <div class="field"><label for="b">Last name</label><input id="b"></div>
+    <div class="field"><label for="c">Email</label><input id="c" type="email"></div>
+    <div class="field"><label for="d">Phone</label><input id="d" type="tel"></div>
+    <div class="field"><label for="e">City</label><input id="e"></div>
+    <div class="field"><label for="f">Country</label><select id="f"><option value="">Select...</option><option>Canada</option><option>United States</option></select></div>
+    <div class="field"><label for="g">Are you authorized to work in this country?</label><select id="g"><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+    <div class="field"><label for="h">How did you hear about us?</label><select id="h"><option value="">Select...</option><option>LinkedIn</option><option>Friend</option></select></div>
+    <div class="field wide"><label for="i">Why do you want to work at Northwind?</label><textarea id="i"></textarea></div>
+  </div>
+  <div id="rest">
+  <h2>Before you submit</h2>
+  <div class="grid">
+    <div class="field wide"><label for="j">Resume</label><input id="j" type="file"></div>
+    <div class="field"><label for="k">Available to start</label><input id="k" type="date"></div>
+    <div class="field"><label for="l">Notice period</label><select id="l"><option value="">Select...</option><option>Two weeks</option><option>One month</option></select></div>
+    <div class="field wide"><label for="m">What salary do you expect for this role?</label><input id="m"></div>
+    <div class="wide check"><input type="checkbox" id="n" required><label for="n">I agree to the Terms of Service</label></div>
+    <div class="wide check"><input type="checkbox" id="o"><label for="o">I certify that the information provided is true and complete</label></div>
+  </div></div>
+</form>
+</html>
