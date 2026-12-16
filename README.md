@@ -20,7 +20,7 @@ The extension is not in the Chrome Web Store, so you load it from a folder. You 
 4. Click **Load unpacked** and choose the folder that contains `manifest.json`.
 5. Optional: click the puzzle icon in the toolbar and pin **Job Form Assistant**.
 
-Keep the folder where it is, because the browser runs the extension from there. Reload any career site tabs that were already open.
+Keep the folder where it is: the browser runs the extension from there, and moving it loses your saved answers. Reload any career site tabs that were already open.
 
 **To update:** replace the files in the same folder (or run `git pull`), click the reload icon on the extension's card in `chrome://extensions`, then reload your open tabs.
 
@@ -61,9 +61,27 @@ Change it in the form. Your latest edit replaces the saved answer. Fields that a
 - The browser warns that the extension can read data on all websites. It needs this because career sites can be at any address. It only acts on sites you switch on.
 - Removing the extension deletes all saved answers.
 
+### See or delete your saved answers
+
+1. Click the extension icon to open the popup.
+2. Right-click inside the popup and choose **Inspect**.
+3. Open the **Console** tab and run one of these commands.
+
+Show every saved answer:
+
+```js
+console.table(await loadAnswers())
+```
+
+Delete everything, including which sites are switched on. This cannot be undone:
+
+```js
+await chrome.storage.local.clear()
+```
+
 ## Current limitations
 
-- There is no screen yet to view, delete, export or import saved answers.
+- There is no screen for saved answers and no backup. You can still [see or delete them](#see-or-delete-your-saved-answers).
 - Resumes and other files must be attached by hand.
 - Repeated fields, such as several "Company" boxes in work history, all get the same answer.
 - Some custom dropdowns are not supported yet. You fill those in yourself, and they may not be outlined.

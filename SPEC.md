@@ -33,7 +33,6 @@ Target: ~5 minutes per application → ~1 minute.
 
 ### Correcting a mistake
 - User changes a green (auto-filled) value on the page → the new value replaces the stored answer. Latest edit always wins.
-- Or open **Saved answers** from the popup and edit/delete it there.
 
 > Note: "record mode" and "autofill mode" were merged into one ON state on purpose. Recording is just autofill on a page where nothing is known yet. One switch instead of two.
 
@@ -47,25 +46,17 @@ Target: ~5 minutes per application → ~1 minute.
 │ Job Form Assistant  [ON] │
 │ careers.acme.com         │
 │ 23 answers saved         │
-│ Saved answers →          │
 └──────────────────────────┘
 ```
 - ON/OFF toggle for the current site (remembered). Everywhere else the extension does nothing.
 - On shared job boards (Greenhouse, Lever, Ashby...) each company counts as its own site
 - Current site + number of saved answers for it
-- Link to the Saved answers page
 
 ### On the page
 - **Green outline** = filled from memory
 - **Orange outline** = unknown, needs you
 - **Gray dashed outline** = skipped on purpose (file upload, password)
 - **Small badge**, bottom-right corner: `Filled 12 · 2 agreements ticked · 3 need you` (agreements shown only if there are any). Clicking it scrolls to the next orange field. Hidden when the extension is OFF or the page has no form fields.
-
-### Saved answers page
-- Search box
-- List grouped by site → field label → answer
-- Edit answer inline, delete answer, delete whole site
-- **Export** (download JSON) / **Import** (load JSON) — backup and moving to another computer
 
 That's it. No other screens.
 
@@ -151,7 +142,8 @@ One entry per site switch and per answer, so tabs saving at the same time cannot
 
 - Saved on field `change` (and `blur` for text).
 - When the user clicks Next / Continue / Save / Submit, remaining filled-in answers on the page are saved too (for example from the site's resume autofill). Not checkboxes, and not labels that appear more than once on the page.
-- Uninstalling the extension deletes this data → Export is the backup.
+- Uninstalling the extension, or moving its folder when loaded unpacked, deletes this data. There is no backup; it is learned again on the next application.
+- Saved answers can be viewed and deleted with Chrome's developer tools (see README).
 - Not encrypted → never store passwords or sensitive IDs.
 
 ---
@@ -207,8 +199,12 @@ Remaining low risks and mitigations:
 3. [done] Learn, fill, outlines, badge, multi-step and embedded forms + E2E tests
 4. First trial: one company career site and one Workday application
 5. [built, needs confirming on real Workday] Workday dropdowns and date pickers
-6. Saved answers page: list, search, edit, delete, export / import JSON
-7. Final trial on 2–3 real career sites; each break becomes a fixture
+6. Final trial on 2–3 real career sites; each break becomes a fixture
+
+## Later, if needed
+- **Saved answers page** (list, search, edit, delete, export / import). Left out on purpose: the form itself shows every answer before submitting, and fixing it there updates the saved one.
+- Smaller option first: two popup links, **Export / Import** and **Delete all answers**.
+- Reconsider if answers get lost, when moving to another computer, or if other users ask.
 
 ## Phase 2
 - "Don't remember this field" per field
