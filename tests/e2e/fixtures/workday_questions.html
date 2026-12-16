@@ -1,0 +1,40 @@
+<!DOCTYPE html><title>Workday-style questions whose lists close slowly</title>
+<div id="form"></div>
+<script>
+  // While a list is still closing, a click on the next dropdown is swallowed.
+  const QUESTIONS = {
+    q1: 'Do you meet the basic qualifications?*',
+    q2: 'Have you previously worked at Acme or its subsidiaries (for example Chevy Chase Bank, Discover, North Fork Bank)?*',
+    q3: 'Do you have any relatives employed by Acme?*',
+    q4: 'Are you related to a Senior Government Official?*',
+  };
+  let popup = null, closing = false;
+  const close = () => {
+    if (!popup || closing) return;
+    closing = true;
+    document.querySelectorAll('button').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    setTimeout(() => { popup.remove(); popup = null; closing = false; }, 600);
+  };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  for (const [id, text] of Object.entries(QUESTIONS)) {
+    const box = document.createElement('div');
+    box.dataset.automationId = `formField-${id}`;
+    box.innerHTML = `<fieldset><legend>${text}</legend><button type="button" id="${id}" aria-haspopup="listbox" aria-label="Select One Required">Select One</button></fieldset>`;
+    document.getElementById('form').append(box);
+    const button = box.querySelector('button');
+    button.onclick = () => {
+      if (popup) return close();
+      popup = document.createElement('ul');
+      popup.setAttribute('role', 'listbox');
+      for (const option of ['Select One', 'Yes', 'No']) {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.textContent = option;
+        li.onclick = () => { if (!closing) { button.textContent = option; close(); } };
+        popup.append(li);
+      }
+      document.body.append(popup);
+      button.setAttribute('aria-expanded', 'true');
+    };
+  }
+</script>

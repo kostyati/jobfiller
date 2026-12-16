@@ -1,0 +1,9 @@
+<!DOCTYPE html><title>Steps that reuse one input</title>
+<label for="answer" id="question">First Name</label> <input id="answer">
+<button id="next">Next</button>
+<script>
+  document.getElementById('next').onclick = () => {
+    document.getElementById('question').textContent = 'City';
+    document.getElementById('answer').value = '';
+  };
+</script>

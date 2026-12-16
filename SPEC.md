@@ -1,0 +1,217 @@
+# Job Form Assistant — Design Spec
+
+## 1. Problem
+Applying to 10 jobs on the same company career site means filling out the same form 10 times. ~5 minutes each. The questions are 95% identical between job 1 and job 2.
+
+## 2. Solution in one sentence
+A Chrome extension that remembers what you typed on a career site and fills it in for you on the next application, so you only answer what's new and click Next.
+
+## 3. Design principles
+- **Simple tool for a simple job.** One switch. No setup wizard, no profile form, no accounts.
+- **The user drives.** The extension never navigates, never clicks Next/Submit, never sends anything.
+- **Learn by watching.** There is no separate "record" step. Whatever the user types while the extension is ON gets remembered.
+- **Local and private.** Everything lives in `chrome.storage.local` on the user's machine.
+
+---
+
+## 4. How it works (user flow)
+
+### First application on a site (learning)
+1. User installs the extension and turns it **ON** for the site (popup toggle).
+2. User opens job 1 on `careers.acme.com` and clicks Apply.
+3. Form loads. The extension knows nothing yet, so every field gets an **orange outline** ("you fill this").
+4. User fills the form as usual. Each answer is saved the moment the field changes.
+5. User clicks Next. Next page, same thing. User clicks Submit.
+
+### Second application on the same site (autofill)
+1. User opens job 2 on `careers.acme.com` and clicks Apply.
+2. The extension recognizes the fields (same labels) and **fills them instantly**. Filled fields get a **green outline**.
+3. A new question appears that wasn't on job 1 → **orange outline**. User answers it → saved.
+4. User reviews and clicks Next / Submit.
+
+Target: ~5 minutes per application → ~1 minute.
+
+### Correcting a mistake
+- User changes a green (auto-filled) value on the page → the new value replaces the stored answer. Latest edit always wins.
+- Or open **Saved answers** from the popup and edit/delete it there.
+
+> Note: "record mode" and "autofill mode" were merged into one ON state on purpose. Recording is just autofill on a page where nothing is known yet. One switch instead of two.
+
+---
+
+## 5. UI (the entire UI)
+
+### Popup (toolbar icon)
+```
+┌──────────────────────────┐
+│ Job Form Assistant  [ON] │
+│ careers.acme.com         │
+│ 23 answers saved         │
+│ Saved answers →          │
+└──────────────────────────┘
+```
+- ON/OFF toggle for the current site (remembered). Everywhere else the extension does nothing.
+- On shared job boards (Greenhouse, Lever, Ashby...) each company counts as its own site
+- Current site + number of saved answers for it
+- Link to the Saved answers page
+
+### On the page
+- **Green outline** = filled from memory
+- **Orange outline** = unknown, needs you
+- **Gray dashed outline** = skipped on purpose (file upload, password)
+- **Small badge**, bottom-right corner: `Filled 12 · 2 agreements ticked · 3 need you` (agreements shown only if there are any). Clicking it scrolls to the next orange field. Hidden when the extension is OFF or the page has no form fields.
+
+### Saved answers page
+- Search box
+- List grouped by site → field label → answer
+- Edit answer inline, delete answer, delete whole site
+- **Export** (download JSON) / **Import** (load JSON) — backup and moving to another computer
+
+That's it. No other screens.
+
+---
+
+## 6. Field recognition
+
+### Which elements
+- MVP: native `input` (text, email, tel, url, number, date), `textarea`, `select`, radio groups, checkboxes.
+- Skipped: `password`, `hidden`, `file` (highlighted gray), sensitive labels (SSN, social security, date of birth, bank, card number).
+- Workday controls: button dropdowns, search boxes that add tags, and split month/day/year dates. The extension opens the list and picks the saved option; if the option is missing it closes the list and leaves the field orange.
+- Other custom comboboxes: highlighted orange.
+- Text-like inputs (text, email, tel, url, number) share the type `text`, so "Email" matches across sites.
+- Ignored: search boxes, and invisible text inputs (possible bot traps).
+- "Today's date" / signature date: highlighted, never remembered.
+
+### Agreement checkboxes
+- "I agree / certify / acknowledge..." boxes are ticked automatically, even the first time.
+- Optional marketing boxes (emails, texts, talent community) are ticked only if the user ticked the same one before.
+- Personal facts ("I certify that I am a veteran / 18 / authorized to work") are never assumed; they follow the user's earlier answer.
+- If the user unticks a box, that is remembered.
+- The user reviews everything before clicking Submit.
+
+### Label extraction (first match wins)
+1. `<label for="id">`
+2. Wrapping `<label>`
+3. `aria-labelledby` / `aria-label`
+4. `<fieldset><legend>` (radio groups, checkbox groups)
+5. Nearby preceding text
+6. `placeholder`
+7. `name` / `id` attribute
+
+### Field key
+`normalize(label) + "|" + fieldType`
+- normalize = lowercase, trim, collapse spaces, strip `*`, `(required)`, trailing `:`.
+- Example: `"First Name *"` (text) → `first name|text`
+
+### Matching order
+1. **Same site** (hostname) + same key → fill.
+2. **Any other site** + same key → fill (green), latest answer first. Covers name/email/phone across companies for free. Not for long answers (text areas, or over 100 characters) or fields known only by `name`/`id`.
+3. Same meaning, different wording → fill. Strict rules only: same words apart from filler, a listed synonym ("Surname" = "Last name"), or a listed question pattern (US work authorization, sponsorship, age 18, how did you hear). Dropdown, radio and text answers can fill each other.
+4. No match → orange.
+
+For `select` and radio groups, store the **option text** (e.g. "Yes", "LinkedIn"), not the internal value. Fill only if an option with that text exists, or exactly one equivalent option ("United States" = "United States of America", "Yes" = "Yes, I am"); otherwise orange.
+
+### Embedded forms
+Forms inside an iframe follow the switch of the site in the address bar, and their answers are saved under that site.
+
+### Multi-step forms / single-page apps
+Many career sites change steps without changing the URL. A `MutationObserver` rescans when new fields appear and fills them.
+
+### Filling safely
+- Fill only empty fields.
+- Use the native value setter + dispatch `input` and `change` events (required for React/Angular forms).
+- Small delay between fields (~50–150 ms) so dependent fields (e.g. State after Country) have time to load.
+
+---
+
+## 7. Storage
+
+`chrome.storage.local`, permission `unlimitedStorage`. Expected size: well under 1 MB even after hundreds of applications.
+
+One entry per site switch and per answer, so tabs saving at the same time cannot overwrite each other.
+
+```json
+{
+  "site/acme.wd5.myworkdayjobs.com": { "enabled": true },
+  "answer/acme.wd5.myworkdayjobs.com/first name|text": {
+    "site": "acme.wd5.myworkdayjobs.com",
+    "key": "first name|text",
+    "label": "First Name",
+    "type": "text",
+    "value": "Alex",
+    "weak": false,
+    "updatedAt": "2026-12-15T10:52:00Z"
+  }
+}
+```
+
+`weak` = the label came from `name`/`id`. An empty `value` = the user cleared it; do not fill.
+
+- Saved on field `change` (and `blur` for text).
+- When the user clicks Next / Continue / Save / Submit, remaining filled-in answers on the page are saved too (for example from the site's resume autofill). Not checkboxes, and not labels that appear more than once on the page.
+- Uninstalling the extension deletes this data → Export is the backup.
+- Not encrypted → never store passwords or sensitive IDs.
+
+---
+
+## 8. Permissions
+- `storage`, `unlimitedStorage`
+- `activeTab` (lets the popup see which site you are on)
+- Content script on `<all_urls>` (career sites are everywhere). Does nothing unless the site is switched ON.
+- No remote hosts, no `fetch`.
+
+(For a future Chrome Web Store release, consider switching to optional per-site permissions: "Enable on this site".)
+
+---
+
+## 8a. Bot detection
+Design choice: the user drives (navigation, Apply, Next, Submit, CAPTCHAs), the extension only fills fields. This removes most bot signals:
+- Real Chrome, real profile, real cookies. No `navigator.webdriver` flag, no headless fingerprint.
+- All navigation and clicks are real human events.
+- CAPTCHAs are solved by the user.
+- Same behavior class as Chrome autofill and password managers, which sites accept.
+
+Remaining low risks and mitigations:
+- **Synthetic events** (`isTrusted = false` on dispatched input/change). Rarely checked on career sites. If a filled value doesn't stick (the site clears it), mark the field orange so the user types it.
+- **Fill speed.** Whole page filled in ~1 s. Keep the 50–150 ms delay between fields. The user's own scrolling, clicking and reviewing provides human signals.
+- **Visible DOM changes.** Outlines and badge are visible to page scripts. Use neutral class names and remove all markers when the extension is OFF.
+- **Volume.** Dozens of applications per day on one site can look like spam to the ATS itself (not a bot check). Apply only to relevant roles.
+
+## 9. Distribution
+- MVP: GitHub repo → user downloads → `chrome://extensions` → Developer mode → **Load unpacked**.
+- Later: Chrome Web Store (unlisted, $5 one-time fee) for one-click install and auto-updates.
+- Works in Chrome, Edge, Brave (all Chromium).
+
+---
+
+## 10. Out of scope (MVP)
+- Clicking Next/Submit, navigation, job search
+- Resume upload (user attaches manually)
+- Multiple profiles / role-specific answers
+- Cloud sync, accounts
+- AI answers
+
+## 11. Known risks
+- **Workday custom widgets.** Workday uses button-based dropdowns and custom date pickers, not native `select`. Supported through `src/content/widgets.js`, which depends on Workday's current page structure and may need updates when it changes.
+- **Repeated labels.** Work history repeats "Company", "Job title"... Every copy gets the same last answer. Deferred until it causes trouble.
+- **Same label, different meaning.** e.g. "Why are you interested in this role?" — a per-job answer. Filled only on the same site; the user edits it (green → user edits → saved). Phase 2: "don't remember this field" option.
+- **Weird labels.** Some sites have no usable labels. Fallback is `name`/`id`, which usually stays stable between jobs on the same site.
+
+---
+
+## 12. Build order (MVP)
+1. [done] Manifest, icons, storage, popup with per-site toggle
+2. [done] Label, matching and classification logic + unit tests
+3. [done] Learn, fill, outlines, badge, multi-step and embedded forms + E2E tests
+4. First trial: one company career site and one Workday application
+5. [built, needs confirming on real Workday] Workday dropdowns and date pickers
+6. Saved answers page: list, search, edit, delete, export / import JSON
+7. Final trial on 2–3 real career sites; each break becomes a fixture
+
+## Phase 2
+- "Don't remember this field" per field
+- Optional resume attach from a stored file
+- Per-site permissions for Chrome Web Store release
+
+## Phase 3
+- AI: suggest answers for new questions from saved answers + resume, user confirms

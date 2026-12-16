@@ -1,0 +1,23 @@
+<!DOCTYPE html><title>React-style controlled form</title>
+<label for="first">First Name</label> <input id="first">
+<output id="state"></output>
+<label for="stubborn">Referral code</label> <input id="stubborn">
+<script>
+  // Same trick React uses: an own "value" property tracks what the framework last wrote,
+  // and input events that do not change the tracked value are ignored.
+  const input = document.getElementById('first');
+  const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  let tracked = '', state = '';
+  Object.defineProperty(input, 'value', {
+    get() { return proto.get.call(this); },
+    set(v) { tracked = v; proto.set.call(this, v); },
+  });
+  input.addEventListener('input', () => {
+    const now = proto.get.call(input);
+    if (now !== tracked) { tracked = now; state = now; document.getElementById('state').textContent = state; }
+    input.value = state;
+  });
+  // A site that rejects scripted values.
+  const stubborn = document.getElementById('stubborn');
+  stubborn.addEventListener('input', (e) => { if (!e.isTrusted) setTimeout(() => { stubborn.value = ''; }, 10); });
+</script>

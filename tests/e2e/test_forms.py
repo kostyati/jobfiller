@@ -1,0 +1,349 @@
+import re
+
+from playwright.sync_api import expect
+
+BADGE = re.compile(r"Filled \d+")
+
+
+def mark(page, selector, state):
+    expect(page.locator(selector)).to_have_attribute("data-jfa", state)
+
+
+def unmarked(page, selector):
+    expect(page.locator(selector)).not_to_have_attribute("data-jfa", re.compile(".*"))
+
+
+def type_into(page, selector, text):
+    """Real key presses: the extension only learns from trusted events."""
+    page.locator(selector).click()
+    page.keyboard.press("Control+A")
+    page.keyboard.type(text)
+    page.keyboard.press("Tab")
+
+
+def choose(page, selector, text):
+    page.locator(selector).focus()
+    page.keyboard.type(text)
+    page.keyboard.press("Tab")
+
+
+def test_does_nothing_when_off(ext):
+    page = ext.open("acme.test", "plain.html")
+    type_into(page, "#first", "Alex")
+    page.wait_for_timeout(700)
+    assert page.locator("[data-jfa]").count() == 0
+    assert page.get_by_text(BADGE).count() == 0
+    assert ext.answers("acme.test") == {}
+
+
+def test_learns_then_fills_next_application(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "plain.html")
+    mark(page, "#first", "todo")
+    mark(page, "#auth", "todo")
+    for field in ("#resume", "#pw", "#ssn"):
+        mark(page, field, "skip")
+    unmarked(page, "#prefilled")
+    unmarked(page, "#search")
+    unmarked(page, "#trap")
+
+    type_into(page, "#first", "Alex")
+    unmarked(page, "#first")
+    type_into(page, "#email", "alex@example.com")
+    type_into(page, "#phone", "555 0100")
+    type_into(page, "#city", "Toronto")
+    type_into(page, "#linkedin", "https://linkedin.com/in/alex")
+    type_into(page, "#q77", "weak label")
+    choose(page, "#source", "Company")
+    page.locator("#auth-yes").click()
+    page.locator("#sp-no").click()
+    type_into(page, "#why", "I like Acme")
+    type_into(page, "#pw", "secret")
+    type_into(page, "#ssn", "123456789")
+    page.wait_for_timeout(300)
+
+    assert ext.answers("acme.test") == {
+        "first name|text": "Alex",
+        "email|text": "alex@example.com",
+        "phone|text": "555 0100",
+        "city|text": "Toronto",
+        "linkedin url|text": "https://linkedin.com/in/alex",
+        "q77|text": "weak label",
+        "how did you hear about us?|select": "Company website",
+        "are you authorized to work in the us?|radio": "Yes",
+        "will you need sponsorship?|radio": "No",
+        "why do you want to work here?|textarea": "I like Acme",
+    }
+
+    page = ext.open("acme.test", "plain.html")
+    mark(page, "#why", "filled")
+    mark(page, "#auth", "filled")
+    mark(page, "#start", "todo")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 10 · 2 need you")
+    expect(page.locator("#first")).to_have_value("Alex")
+    expect(page.locator("#source")).to_have_value("2")
+    expect(page.locator("#auth-yes")).to_be_checked()
+    expect(page.locator("#sp-no")).to_be_checked()
+    expect(page.locator("#prefilled")).to_have_value("Already here")
+    for field in ("#ssn", "#pw", "#trap", "#search"):
+        expect(page.locator(field)).to_have_value("")
+    assert page.evaluate("window.submitted") is None
+
+    # Switching off removes every trace.
+    ext.enable("acme.test", False)
+    expect(page.locator("[data-jfa]")).to_have_count(0)
+    expect(page.get_by_text(BADGE)).to_have_count(0)
+
+
+def test_other_company_gets_short_answers_only(ext):
+    ext.save("acme.test", {"first name|text": "Alex", "why do you want to work here?|textarea": "I like Acme"})
+    ext.enable("other.test")
+    page = ext.open("other.test", "plain.html")
+    mark(page, "#first", "filled")
+    mark(page, "#why", "todo")
+    expect(page.locator("#why")).to_have_value("")
+
+
+def test_latest_edit_wins_and_cleared_stays_cleared(ext):
+    ext.enable("acme.test")
+    ext.save("acme.test", {"first name|text": "Alxe", "city|text": "Toronto"})
+    page = ext.open("acme.test", "plain.html")
+    mark(page, "#city", "filled")
+    type_into(page, "#first", "Alex")
+    page.locator("#city").click()
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Delete")
+    page.keyboard.press("Tab")
+    mark(page, "#city", "todo")
+    assert ext.answers("acme.test") == {"first name|text": "Alex", "city|text": ""}
+
+    page = ext.open("acme.test", "plain.html")
+    expect(page.locator("#first")).to_have_value("Alex")
+    mark(page, "#city", "todo")
+
+
+def test_agreements(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "consent.html")
+    mark(page, "#terms", "filled")
+    mark(page, "#certify", "filled")
+    expect(page.locator("#sms")).not_to_be_checked()
+    expect(page.locator("#veteran")).not_to_be_checked()
+    mark(page, "#veteran", "todo")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 0 · 2 agreements ticked · 1 needs you")
+
+    page.locator("#certify").click()
+    page.locator("#sms").click()
+    page.wait_for_timeout(500)
+    expect(page.locator("#certify")).not_to_be_checked()
+
+    page = ext.open("acme.test", "consent.html")
+    expect(page.locator("#sms")).to_be_checked()
+    mark(page, "#terms", "filled")
+    expect(page.locator("#certify")).not_to_be_checked()
+    assert page.evaluate("window.submitted") is None
+
+
+def test_react_style_inputs(ext):
+    ext.enable("acme.test")
+    ext.save("acme.test", {"first name|text": "Alex", "referral code|text": "R1"})
+    page = ext.open("acme.test", "react.html")
+    expect(page.locator("#state")).to_have_text("Alex")
+    expect(page.locator("#first")).to_have_value("Alex")
+    mark(page, "#first", "filled")
+    mark(page, "#stubborn", "todo")
+
+
+def test_multi_step_with_dependent_dropdown(ext):
+    ext.enable("acme.test")
+    ext.save("acme.test", {"first name|text": "Alex", "country|select": "Canada", "province|select": "Ontario"})
+    page = ext.open("acme.test", "steps.html")
+    mark(page, "#first", "filled")
+    page.wait_for_timeout(500)
+    assert page.evaluate("window.clicks") == 0
+    page.locator("#next").click()
+    expect(page.locator("#country")).to_have_value("Canada")
+    expect(page.locator("#region")).to_have_value("Ontario")
+    mark(page, "#region", "filled")
+
+
+def test_embedded_form_uses_the_page_switch(ext):
+    page = ext.open("acme.test", "embed.html")
+    frame = page.frame_locator("#form")
+    expect(frame.locator("#first")).to_be_visible()
+    page.wait_for_timeout(500)
+    assert frame.locator("[data-jfa]").count() == 0
+    ext.enable("acme.test")
+    mark(frame, "#first", "todo")
+    frame.locator("#first").click()
+    page.keyboard.type("Alex")
+    page.keyboard.press("Tab")
+    unmarked(frame, "#first")
+    page.wait_for_timeout(200)
+    assert ext.answers("acme.test") == {"first name|text": "Alex"}
+
+
+def test_popup(ext):
+    ext.save("acme.test", {"first name|text": "Alex"})
+    popup = ext.popup("https://acme.test/jobs/1")
+    expect(popup.locator("#site")).to_have_text("acme.test")
+    expect(popup.locator("#count")).to_have_text("1 answer saved")
+    toggle = popup.get_by_role("switch")
+    expect(toggle).not_to_be_checked()
+    toggle.click()
+    page = ext.open("acme.test", "plain.html")
+    mark(page, "#first", "filled")
+
+    popup = ext.popup("chrome://extensions")
+    expect(popup.locator("#site")).to_have_text("Not available on this page")
+    expect(popup.get_by_role("switch")).to_be_disabled()
+
+
+def test_input_reused_for_the_next_question(ext):
+    ext.enable("acme.test")
+    ext.save("acme.test", {"first name|text": "Alex", "city|text": "Toronto"})
+    page = ext.open("acme.test", "reuse.html")
+    expect(page.locator("#answer")).to_have_value("Alex")
+    page.locator("#next").click()
+    expect(page.locator("#answer")).to_have_value("Toronto")
+
+    page = ext.open("acme.test", "reuse.html")
+    mark(page, "#answer", "filled")
+    type_into(page, "#answer", "Sam")
+    page.locator("#next").click()
+    expect(page.locator("#answer")).to_have_value("Toronto")
+    assert ext.answers("acme.test") == {"first name|text": "Sam", "city|text": "Toronto"}
+
+
+def pick(page, opener, *options):
+    page.locator(opener).click()
+    for option in options:
+        page.locator("body > [role=listbox]").get_by_text(option, exact=True).click()
+
+
+def test_workday_widgets_learn_then_fill(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "workday.html")
+    mark(page, "#country", "todo")
+    mark(page, "#auth", "todo")
+    unmarked(page, "header button")
+    pick(page, "#country", "Canada")
+    pick(page, "#region", "Ontario")
+    pick(page, "#auth", "Yes")
+    pick(page, "#source", "Job Board", "LinkedIn")
+    page.keyboard.press("Escape")
+    for field, text in {"#m1": "03", "#y1": "2021", "#m2": "11", "#y2": "2024"}.items():
+        type_into(page, field, text)
+    page.wait_for_timeout(700)
+    expected = {
+        "country|select": "Canada",
+        "province|select": "Ontario",
+        "are you legally authorized to work?|select": "Yes",
+        "how did you hear about us?|select": "LinkedIn",
+        "from: month|text": "03", "from: year|text": "2021",
+        "to: month|text": "11", "to: year|text": "2024",
+    }
+    assert ext.answers("acme.test") == expected
+
+    page = ext.open("acme.test", "workday.html")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 8 · 0 need you", timeout=20000)
+    expect(page.locator("#country")).to_have_text("Canada")
+    expect(page.locator("#region")).to_have_text("Ontario")
+    expect(page.locator("#auth")).to_have_text("Yes")
+    expect(page.locator("[data-automation-id=selectedItem]")).to_have_text(["LinkedIn"])
+    expect(page.locator("#y2")).to_have_value("2024")
+    expect(page.locator("body > [role=listbox]")).to_have_count(0)
+    assert page.evaluate("clicks") == []
+    assert ext.answers("acme.test") == expected
+
+
+def test_workday_missing_option_is_left_to_the_user(ext):
+    ext.enable("acme.test")
+    ext.save("acme.test", {"country|select": "Atlantis"})
+    page = ext.open("acme.test", "workday.html")
+    page.wait_for_timeout(6000)
+    mark(page, "#country", "todo")
+    expect(page.locator("body > [role=listbox]")).to_have_count(0)
+    pick(page, "#country", "Ukraine")
+    unmarked(page, "#country")
+    page.wait_for_timeout(500)
+    assert ext.answers("acme.test")["country|select"] == "Ukraine"
+
+
+def test_native_answer_fills_a_workday_dropdown(ext):
+    ext.save("other.test", {"country|select": "Ukraine"})
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "workday.html")
+    expect(page.locator("#country")).to_have_text("Ukraine")
+
+
+def test_repeated_dates_do_not_fight(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "workday.html")
+    page.evaluate("""() => {
+        const box = document.querySelector('[data-automation-id=formField-startDate]');
+        const copy = box.cloneNode(true);
+        copy.querySelectorAll('input').forEach((i) => { i.id += 'b'; });
+        box.after(copy);
+    }""")
+    type_into(page, "#y1", "2021")
+    type_into(page, "#y1b", "2015")
+    page.wait_for_timeout(500)
+    ext.admin.evaluate("() => { window.writes = 0; chrome.storage.onChanged.addListener(() => window.writes++); }")
+    page.wait_for_timeout(1500)
+    assert ext.admin.evaluate("writes") == 0
+    assert ext.answers("acme.test")["from: year|text"] == "2015"
+    expect(page.locator("#y1")).to_have_value("2021")
+
+
+def test_workday_consecutive_dropdowns_with_slow_closing_lists(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "workday_questions.html")
+    given = {"#q1": "Yes", "#q2": "No", "#q3": "No", "#q4": "No"}
+    mark(page, "#q2", "todo")  # mentions a bank, but is not a banking field
+    for field, text in given.items():
+        pick(page, field, text)
+        expect(page.locator("body > [role=listbox]")).to_have_count(0)
+    page.wait_for_timeout(500)
+    assert len(ext.answers("acme.test")) == 4
+
+    page = ext.open("acme.test", "workday_questions.html")
+    expect(page.get_by_text(BADGE)).to_have_text("Filled 4 · 0 need you", timeout=20000)
+    for field, text in given.items():
+        expect(page.locator(field)).to_have_text(text)
+
+
+def test_clicking_next_saves_what_the_site_prefilled(ext):
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "prefilled.html")
+    mark(page, "#city", "todo")
+    page.wait_for_timeout(500)
+    assert ext.answers("acme.test") == {}
+    page.locator("#back").click()
+    page.wait_for_timeout(300)
+    assert ext.answers("acme.test") == {}
+    page.locator("#next").click()  # leaves the page at once
+    page.wait_for_url("**/plain.html*")
+    page.wait_for_timeout(500)
+    # Not saved: the pre-ticked box, the repeated "Company", the SSN and the password.
+    assert ext.answers("acme.test") == {
+        "first name|text": "Alex",
+        "country|select": "Canada",
+        "degree|select": "Bachelors",
+    }
+
+
+def test_reworded_questions_at_another_company(ext):
+    ext.save("acme.test", {"surname|text": "Smith", "country|select": "United States"})
+    ext.admin.evaluate("(a) => saveAnswer(a)", {
+        "site": "acme.test", "key": "are you authorized to work in the us?|radio",
+        "label": "Are you authorized to work in the US?", "type": "radio", "value": "Yes",
+        "weak": False, "updatedAt": "2026-01-01T00:00:00Z"})
+    ext.enable("other.test")
+    page = ext.open("other.test", "reworded.html")
+    mark(page, "#last", "filled")
+    expect(page.locator("#last")).to_have_value("Smith")
+    expect(page.locator("#country")).to_have_value("USA")
+    expect(page.locator("#auth")).to_have_value("1")
+    mark(page, "#nosponsor", "todo")
+    expect(page.locator("#nosponsor")).to_have_value("")

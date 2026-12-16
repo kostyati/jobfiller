@@ -1,0 +1,70 @@
+// Text helpers: normalizing labels and classifying what a field is about.
+
+const collapse = (text) => (text || '').replace(/\s+/g, ' ').trim();
+
+// Label as shown to the user: required markers removed, case kept.
+function cleanLabel(text) {
+  return collapse(
+    (text || '').replace(/[*✱]/g, ' ').replace(/\((required|optional)\)/gi, ' ')
+  ).replace(/\s*:$/, '');
+}
+
+const normalize = (text) => cleanLabel(text).toLowerCase();
+
+const fieldKey = (label, type) => `${normalize(label)}|${type}`;
+
+const hasRequiredMark = (text) => /[*✱]|\(required\)/i.test(text || '');
+
+// "cardNumber" / "card_number" -> "card Number" / "card number", so word matching works on ids.
+const splitIdentifier = (id) =>
+  (id || '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\-.[\]]+/g, ' ');
+
+const SENSITIVE = new RegExp(
+  [
+    'ssn', 'social security', 'date of birth', 'birth ?date', 'birth ?day', 'dob',
+    'bank(ing)? (account|name|details|info\\w*|number|code|branch|card)', 'iban', 'routing number', 'account number',
+    '(credit|debit|payment) card', 'card (number|no|holder|expir\\w*|security)', 'cvv', 'cvc',
+    'password', 'passcode',
+  ].map((term) => `\\b${term}\\b`).join('|'),
+  'i'
+);
+// "Bank" alone counts only in short labels: long questions may just name a bank as an employer.
+const isSensitive = (text) =>
+  SENSITIVE.test(text || '') || (/\bbank\b/i.test(text || '') && normalize(text).length <= 30);
+
+// Site search boxes are not application questions.
+const isSearch = (label) => /^(search|keywords?)\b/i.test(normalize(label));
+
+// A saved signing date would be wrong on every later application.
+const isSigningDate = (label) =>
+  /^(date|today'?s date|current date|(date signed|signature date|date of signature))$/.test(
+    normalize(label).replace(/’/g, "'").replace(/: (month|day|year)$/, '')
+  );
+
+const CONSENT = /\b(i|we) (\w+ ){0,2}(agree|certify|acknowledge|consent|accept|confirm|understand|attest|declare|authorize)\b|\b(terms (and|&|of)|privacy (policy|notice|statement))/i;
+const isConsent = (text) => CONSENT.test(text || '');
+
+const MARKETING = /\b(marketing|newsletters?|promotion\w*|sms|text messages?|texts|whatsapp|job alerts?|talent (community|network|pool)|future (opportunit\w+|openings|roles|positions|jobs)|third[- ]part(y|ies)|receive (\w+ ){0,3}(emails?|updates|communications?|news))\b/i;
+
+// Statements of fact about the applicant. Ticking one could be a false statement,
+// so these are treated as normal questions and only filled once the user has answered.
+const PERSONAL_FACT = /\b(disabilit\w+|veteran|citizen\w*|authori[sz]ed to work|sponsorship|convict\w*|felony|years of age|at least \d+|over \d+|former(ly)? employ\w*|previously (worked|employed)|non-?compete|security clearance|driver'?s licen[sc]e)\b/i;
+
+const isPersonalFact = (text) => PERSONAL_FACT.test(text || '');
+
+// Should an agreement box the user has never seen be ticked for them?
+function shouldAutoTick(text, required) {
+  if (!isConsent(text) || isPersonalFact(text)) return false;
+  return required || !MARKETING.test(text);
+}
+
+// Buttons that finish a page. Only used to notice the user's own click, never to press them.
+const isFinishButton = (text) =>
+  /\b(next|continue|save|submit|review|apply)\b/i.test(text || '') && collapse(text).length <= 40;
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    cleanLabel, normalize, fieldKey, hasRequiredMark, splitIdentifier,
+    isSensitive, isSearch, isSigningDate, isConsent, shouldAutoTick, isFinishButton,
+  };
+}

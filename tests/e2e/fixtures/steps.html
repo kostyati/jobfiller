@@ -1,0 +1,17 @@
+<!DOCTYPE html><title>Multi-step form</title>
+<div id="step"></div>
+<script>
+  const step = document.getElementById('step');
+  const show = (html) => { step.innerHTML = html; };
+  window.clicks = 0;
+  show('<label for="first">First Name</label> <input id="first"> <button id="next">Next</button>');
+  document.getElementById('next').onclick = () => {
+    window.clicks++;
+    show('<label for="country">Country</label> <select id="country"><option value="">Select</option><option>Canada</option><option>Ukraine</option></select>' +
+      '<label for="region">Province</label> <select id="region"><option value="">Select</option></select>');
+    document.getElementById('country').onchange = (e) => setTimeout(() => {
+      document.getElementById('region').innerHTML = '<option value="">Select</option>' +
+        (e.target.value === 'Canada' ? '<option>Alberta</option><option>Ontario</option>' : '<option>Kyiv</option>');
+    }, 400);
+  };
+</script>
