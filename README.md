@@ -108,6 +108,10 @@ python3 -m venv .venv
 
 If a form is not filled correctly, please open an issue with the site, the question's wording and what happened. Leave out your personal answers.
 
+## Support
+
+JobFiller is free. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/kostyatitov). Tips unlock nothing.
+
 ## License
 
 [MIT](LICENSE)

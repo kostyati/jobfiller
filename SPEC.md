@@ -46,11 +46,13 @@ Target: ~5 minutes per application → ~1 minute.
 │ JobFiller           [ON] │
 │ careers.acme.com         │
 │ 23 answers saved         │
+│ ☕ Buy me a coffee        │
 └──────────────────────────┘
 ```
 - ON/OFF toggle for the current site (remembered). Everywhere else the extension does nothing.
 - On shared job boards (Greenhouse, Lever, Ashby...) each company counts as its own site
 - Current site + number of saved answers for it
+- One small Buy me a coffee link at the bottom. No other prompts or reminders, and nothing on application pages.
 
 ### On the page
 - **Green outline** = filled from memory
