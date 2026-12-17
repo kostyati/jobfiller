@@ -179,7 +179,10 @@ Remaining low risks and mitigations:
 
 ## 9. Distribution
 - MVP: GitHub repo → user downloads → `chrome://extensions` → Developer mode → **Load unpacked**.
-- Next: Chrome Web Store (unlisted first, then public) for one-click install and auto-updates. Texts for the listing are in `docs/store-listing.md`, the privacy policy is `PRIVACY.md`.
+- Chrome Web Store: 0.8.2 submitted for review on 2026-12-17, unlisted, published automatically once it passes. Public after a few weeks of real use. Listing texts, permission reasons and data declarations are in `docs/store-listing.md`, the pictures in `docs/store/` (`make_images.py` remakes them), the privacy policy is `PRIVACY.md`.
+- Updates: raise the version in `manifest.json`, build the zip, upload it in the dashboard. Chrome updates installed copies by itself. Do not upload while a review is running unless something is badly broken: collect fixes for the next version.
+- A store copy has its own storage, so answers saved by an unpacked copy do not carry over. Move them by hand before removing the unpacked copy (no export feature, see "Later, if needed").
+- Free. Support only through the Buy me a coffee link (popup, README, `.github/FUNDING.yml`). Tips unlock nothing. A paid "smart fill" is only an idea from the marketing plan, not decided: it would conflict with the no-network and strict-matching rules.
 - Works in Chrome, Edge, Brave (all Chromium).
 
 ---
@@ -203,9 +206,10 @@ Remaining low risks and mitigations:
 1. [done] Manifest, icons, storage, popup with per-site toggle
 2. [done] Label, matching and classification logic + unit tests
 3. [done] Learn, fill, outlines, badge, multi-step and embedded forms + E2E tests
-4. First trial: one company career site and one Workday application
-5. [built, confirmed on a real Workday application] Workday dropdowns and date pickers
-6. Final trial on 2–3 real career sites; each break becomes a fixture
+4. [done] First trial on real career sites and Workday applications
+5. [done, confirmed on a real Workday application] Workday dropdowns and date pickers
+6. [ongoing] The user applies with it and reports misses; each one becomes a fixture
+7. [in review] Chrome Web Store release, see section 9
 
 ## Later, if needed
 - **Saved answers page** (list, search, edit, delete, export / import). Left out on purpose: the form itself shows every answer before submitting, and fixing it there updates the saved one.

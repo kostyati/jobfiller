@@ -49,8 +49,18 @@ tests/
     fixtures/   # fake job application forms (plain HTML, React-style, multi-step)
 ```
 
+## Releases
+- The Chrome Web Store copy is built from `main`. Status and update steps: SPEC.md section 9.
+- Do not change the version in `manifest.json` until the next store upload is planned.
+- Store claims (`docs/store-listing.md`, `PRIVACY.md`, README) must stay true for the code: if a change affects what is stored, accessed or promised, update them in the same commit.
+- The repo is public: fixtures, store pictures and examples use made-up people and companies, never details from the user's screenshots.
+
+## Troubleshooting
+- Switch ON but nothing happens on the page: Chrome may not have started the background script (seen with a full disk). Opening the popup loads the scripts again (`ensureLoaded` in `src/lib/loader.js`). Check `chrome://extensions` for errors and the free disk space.
+
 ## Commands
 - Load: chrome://extensions → Developer mode → Load unpacked → select repo root
-- Store package: `zip -r jobfiller.zip manifest.json src icons` (raise the version in `manifest.json` first)
+- Store package: `zip -r jobfiller.zip manifest.json src icons` (raise the version in `manifest.json` first; `*.zip` is git-ignored)
+- Store pictures: `.venv/bin/python docs/store/make_images.py`
 - Unit tests: `node --test tests/unit/*.test.js`
 - E2E tests: `.venv/bin/pytest -v tests/e2e` (setup: `python3 -m venv .venv && .venv/bin/pip install pytest playwright && .venv/bin/playwright install chromium`)
