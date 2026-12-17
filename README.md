@@ -8,7 +8,7 @@ Career sites ask the same questions for every job. Fill in the form once, and on
 - **It learns as you type.** There is no profile to set up and no account.
 - **Your data stays on your computer.** The extension makes no network requests.
 
-> **Early version.** It works on ordinary web forms and on Greenhouse, Rippling and Ashby applications. Support for Workday's custom dropdowns and dates has been tested on sample forms, but not yet confirmed on real Workday sites. Always check the form before you submit it.
+> **Early version.** It works on ordinary web forms and on Workday, Greenhouse, Rippling and Ashby applications. Always check the form before you submit it.
 
 ## Installation
 

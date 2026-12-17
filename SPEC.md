@@ -153,7 +153,7 @@ One entry per site switch and per answer, so tabs saving at the same time cannot
 ## 8. Permissions
 - `storage`, `unlimitedStorage`
 - `activeTab` (lets the popup see which site you are on)
-- `scripting` (loads the form scripts on allowed sites, see `src/background.js`)
+- `scripting` (loads the form scripts on allowed sites, see `src/background.js`; opening the popup repeats this if Chrome failed to start it)
 - Site access is optional and asked per site, when the user switches it ON. The same question covers large frames from other sites, because many companies embed their job board's form. Until then no code runs on any page.
 - If access is refused or missing, the switch shows OFF.
 - Switching OFF stops everything on the site at once; the access itself can be removed in Chrome's extension settings.
@@ -202,7 +202,7 @@ Remaining low risks and mitigations:
 2. [done] Label, matching and classification logic + unit tests
 3. [done] Learn, fill, outlines, badge, multi-step and embedded forms + E2E tests
 4. First trial: one company career site and one Workday application
-5. [built, needs confirming on real Workday] Workday dropdowns and date pickers
+5. [built, confirmed on a real Workday application] Workday dropdowns and date pickers
 6. Final trial on 2–3 real career sites; each break becomes a fixture
 
 ## Later, if needed

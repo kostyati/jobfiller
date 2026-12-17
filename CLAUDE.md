@@ -27,7 +27,7 @@ Full design: see `SPEC.md`.
 
 ## Conventions
 - Keep pure logic (label extraction, key building, matching) in `src/lib/` as plain functions so it is easy to unit test.
-- Content scripts are listed in order in `src/background.js` and share scope (no ES modules in content scripts, no bundler).
+- Content scripts are listed in order in `src/lib/loader.js` and share scope (no ES modules in content scripts, no bundler).
 - Site access is asked per site when the user switches it ON (`optional_host_permissions`). Never add fixed `host_permissions` or `content_scripts` matches.
 - Set input values with the native value setter + dispatch `input` and `change` events, so React/Angular-controlled forms register the value.
 - Use `async/await` with `chrome.storage.local`.
@@ -39,7 +39,7 @@ Full design: see `SPEC.md`.
 manifest.json
 src/
   background.js # loads the content scripts on sites the user has allowed
-  lib/          # storage.js, labels.js (normalize + classify), matcher.js, dates.js (availability dates)
+  lib/          # storage.js, labels.js (normalize + classify), matcher.js, dates.js (availability dates), loader.js (loads the content scripts; shared by background and popup)
   content/      # fields.js (find, label, read, write), widgets.js (Workday and react-select dropdowns, search boxes, split dates), badge.js, content.js (fill, outline, learn, observe)
   popup/        # popup.html/js/css: ON/OFF toggle for the site, answer counter
 icons/

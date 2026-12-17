@@ -50,7 +50,7 @@ def copy(tmp_path):
 class Extension:
     """Browser with the unpacked extension. Any *.test hostname serves the fixtures."""
 
-    def __init__(self, context, port, folder):
+    def __init__(self, context, port, folder, ready=True):
         self.context = context
         self.port = port
         # Chrome derives an unpacked extension's id from its path.
@@ -58,7 +58,8 @@ class Extension:
         self.id = "".join(chr(ord("a") + int(c, 16)) for c in digest)
         self.admin = context.new_page()
         self.admin.goto(f"chrome-extension://{self.id}/src/popup/popup.html")
-        self.wait_until_ready()
+        if ready:
+            self.wait_until_ready()
 
     def wait_until_ready(self):
         self.admin.wait_for_function(
@@ -109,7 +110,7 @@ class Extension:
         return page
 
 
-def launch(playwright, port, tmp_path, folder):
+def launch(playwright, port, tmp_path, folder, ready=True):
     context = playwright.chromium.launch_persistent_context(
         str(tmp_path / "profile"),
         channel="chromium",
@@ -121,12 +122,21 @@ def launch(playwright, port, tmp_path, folder):
         ],
     )
     context.set_default_timeout(8000)
-    return Extension(context, port, folder)
+    return Extension(context, port, folder, ready)
 
 
 @pytest.fixture
 def ext(playwright, port, tmp_path, copy):
     extension = launch(playwright, port, tmp_path, copy)
+    yield extension
+    extension.context.close()
+
+
+@pytest.fixture
+def ext_without_background(playwright, port, tmp_path, copy):
+    """Chrome sometimes fails to start the background script, for example when the disk is full."""
+    (copy / "src/background.js").write_text("")
+    extension = launch(playwright, port, tmp_path, copy, ready=False)
     yield extension
     extension.context.close()
 

@@ -45,8 +45,12 @@ const NOT_FORMS = /(^|\.)(youtube(-nocookie)?\.com|vimeo\.com|google\.com|recapt
     const saving = setSiteEnabled(site, true);
     const allowed = await chrome.permissions.request({ origins }).catch(() => false);
     await saving;
-    if (allowed) return;
+    if (allowed) {
+      await ensureLoaded(tab.id, origins);
+      return;
+    }
     toggle.checked = false;
     await setSiteEnabled(site, false);
   });
+  if (toggle.checked) await ensureLoaded(tab.id, origins);
 })();

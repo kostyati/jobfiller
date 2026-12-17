@@ -240,6 +240,23 @@ def test_open_form_survives_an_update(ext):
     assert page.locator("[data-jfa=todo]").count() > 0
 
 
+def test_popup_repairs_a_missing_background_script(ext_without_background):
+    ext = ext_without_background
+    ext.enable("acme.test")
+    page = ext.open("acme.test", "plain.html")
+    page.wait_for_timeout(1000)
+    assert page.locator("[data-jfa]").count() == 0
+
+    ext.popup(page.url)
+    mark(page, "#first", "todo")
+    type_into(page, "#first", "Alex")
+    page.keyboard.press("Tab")
+    page.wait_for_timeout(500)
+    assert ext.answers("acme.test") == {"first name|text": "Alex"}
+    page = ext.open("acme.test", "plain.html")  # later pages load on their own
+    mark(page, "#first", "filled")
+
+
 def test_popup(ext):
     ext.save("acme.test", {"first name|text": "Alex"})
     popup = ext.popup("https://acme.test/jobs/1")
