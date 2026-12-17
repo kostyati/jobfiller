@@ -46,8 +46,9 @@
     ? widgetFills.has(field.slot)
     : field.els.some((el) => filled.get(el) === keyOf(field)));
   const keyOf = (field) => fieldKey(field.label, field.type);
-  const isAgreementBox = (field) => field.type === 'checkbox' && isAgreement(field.context);
-  const savable = (field) => !isAgreementBox(field) && !field.skip && !field.unnamed && !field.custom && !isSigningDate(field.label);
+  // In a custom dropdown only the chosen answer may show that it is an agreement.
+  const isAcceptance = (field, value) => field.type === 'select' && isAgreementChoice(field.label, [value]);
+  const savable = (field) => !field.agreement && !field.skip && !field.unnamed && !field.custom && !isSigningDate(field.label);
 
   // Today unless the user gave a later date, or undefined if they cleared the field on this site.
   function knownStartDate() {
@@ -68,8 +69,7 @@
     if (iso) return startDateText(field, iso);
     if (!savable(field) || field.start) return undefined;
     const answer = findAnswer(answers, currentSite(), keyOf(field), field.label);
-    if (answer) return answer.value === '' ? undefined : answer.value;
-    return undefined;
+    return !answer || answer.value === '' || isAcceptance(field, answer.value) ? undefined : answer.value;
   }
 
   // { year, month, day } for all boxes of a split date, or null unless every box is known.
@@ -91,7 +91,7 @@
     if (field.type === 'checkbox') {
       // An unticked box is a valid answer, so only ask when one is clearly expected.
       if (isTouched(field) || answerFor(field) === false) return null;
-      return field.required || isAgreementBox(field) ? 'todo' : null;
+      return field.required || field.agreement ? 'todo' : null;
     }
     // Custom dropdowns do not show their value in the input, so trust that the user handled it.
     return field.custom && isTouched(field) ? null : 'todo';
@@ -267,7 +267,7 @@
   }
 
   async function remember(field, value) {
-    if (field.widget && isDialCode(value)) return;
+    if ((field.widget && isDialCode(value)) || isAcceptance(field, value)) return;
     const site = currentSite();
     if (field.start) {
       const iso = value === '' ? '' : readStartDate(field);
@@ -324,7 +324,7 @@
       if (!savable(field) || field.type === 'checkbox' || copies.get(keyOf(field)) > 1) return [];
       if (isFilled(field) && !isTouched(field)) return [];
       const value = readValue(field);
-      if (!value || (field.widget && isDialCode(value))) return [];
+      if (!value || (field.widget && isDialCode(value)) || isAcceptance(field, value)) return [];
       const known = findAnswer(answers, currentSite(), keyOf(field), field.label);
       return known?.value === value ? [] : [toAnswer(field, value)];
     });

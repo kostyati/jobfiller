@@ -1,5 +1,5 @@
 // Finding form fields on the page, and reading and setting their values.
-// A field is { type, els, el, label, weak, required, context, skip, custom, widget, start, today, format }.
+// A field is { type, els, el, label, weak, required, agreement, skip, custom, widget, start, today, format }.
 // start: asks when the user can start, and takes a date written in `format`. today: a signing date.
 // Radio buttons with the same name are one field; every other control is its own field.
 
@@ -169,6 +169,12 @@ function dateFormatOf(el, type, raw) {
     .map(dateFormat).find(Boolean) || null;
 }
 
+// Answers to choose from. A custom dropdown shows them only while it is open.
+function optionTexts(type, els) {
+  if (type === 'radio') return els.map(optionLabel);
+  return [...(els[0].options || [])].map((o) => collapse(o.text)).filter((text) => !PLACEHOLDER_OPTION.test(text));
+}
+
 function describeField(type, els) {
   const el = els[0];
   const raw = rawLabel(type, els);
@@ -181,7 +187,9 @@ function describeField(type, els) {
   const format = widget ? null : dateFormatOf(el, type, raw);
   const isDate = Boolean(format || widget === 'date');
   return {
-    type, els, el, context, widget, format,
+    type, els, el, widget, format,
+    agreement: type === 'checkbox' ? isAgreement(context)
+      : ['radio', 'select'].includes(type) && isAgreementChoice(raw, optionTexts(type, els)),
     start: isDate && isStartDate(raw.replace(/: (month|day|year)$/i, '')),
     today: isDate && isSigningDate(raw),
     label: cleanLabel(raw) || el.name || el.id,

@@ -48,7 +48,7 @@ Change it in the form. Your latest edit replaces the saved answer. Fields that a
 
 ### Good to know
 
-- **Agreement boxes are left for you** ("I agree", "I certify"). They get an orange outline on every form, so you can read the terms before accepting them. Marketing boxes and personal statements, such as veteran status or work authorization, are ticked only if you ticked the same one before.
+- **Agreement boxes are left for you** ("I agree", "I certify"), also when they are a dropdown or a Yes/No question. They get an orange outline on every form, so you can read the terms before accepting them. Marketing boxes and personal statements, such as veteran status or work authorization, are ticked only if you ticked the same one before.
 - **Short answers are shared between sites.** Your name or email saved on one site is filled in on any other site you switch on. Long answers are reused only on the site where you wrote them.
 - **Availability dates are filled with today's date.** If you enter a later date, it is reused until it passes. This applies to questions such as "Available to start" or "Earliest start date", not a plain "Start date", which often means a past job.
 - **Signing dates** ("Date", "Today's date") are filled with today's date.

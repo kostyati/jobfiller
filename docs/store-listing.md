@@ -44,7 +44,7 @@ Remembers the user's answers on job application forms and fills them in on later
 
 ## Data use
 
-Declare: personally identifiable information, and website content (form questions and answers). Everything is stored locally and never sent anywhere. Confirm all three Limited Use statements.
+Declare: personally identifiable information, health information (answers to disability questions), and website content (form questions and answers). Everything is stored locally and never sent anywhere, but Google requires declaring [data that stays on the user's computer](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) too. Confirm all three Limited Use statements.
 
 ## Pictures
 

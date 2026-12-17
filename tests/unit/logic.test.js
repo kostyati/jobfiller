@@ -33,6 +33,21 @@ test('agreements are recognized', () => {
     assert.ok(L.isAgreement(s), s);
 });
 
+test('agreements with answers to choose from', () => {
+  const yesNo = ['Yes', 'No'];
+  assert.ok(L.isAgreementChoice('Do you agree to the terms?', yesNo));
+  assert.ok(L.isAgreementChoice('Do you accept our privacy terms?', yesNo));
+  assert.ok(L.isAgreementChoice('Statement', ['I agree', 'I do not agree']));
+  assert.ok(L.isAgreementChoice('Arbitration', ['Agree', 'Disagree']));
+  for (const [q, options] of [
+    ['I like teamwork', ['Agree']], // one chosen answer of a custom dropdown
+    ['Do you agree to receive text messages?', yesNo], ['SMS updates', ['I agree', 'No thanks']],
+    ['Are you authorized to work in the US?', yesNo], ['Can you confirm you can commute?', yesNo],
+    ['Would you accept a contract role?', yesNo], ['I like teamwork', ['Agree', 'Neutral', 'Disagree']],
+    ['Disability', ['Yes, I have a disability', 'I do not want to answer']],
+  ]) assert.ok(!L.isAgreementChoice(q, options), q);
+});
+
 test('marketing and personal facts are questions, not agreements', () => {
   const sms = 'I agree to receive text messages';
   assert.ok(!L.isAgreement(sms));

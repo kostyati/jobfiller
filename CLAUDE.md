@@ -16,7 +16,7 @@ Full design: see `SPEC.md`.
 - **Record every answer the user gives.** Anything they click, select, mark or type as an answer must be saved, whatever the control is made of, except the sensitive fields below, signing dates and agreement boxes. A missed answer is a bug: add a fixture and support the control.
 - **Never overwrite a field that already has a value.** Fill empty fields only.
 - **Never store passwords** (`type=password`) or fields labeled SSN / social security / date of birth / bank / card. Skip them entirely.
-- **Agreement boxes** ("I agree", "I certify") are never ticked or saved, only outlined: the user must read and accept them on every form. Marketing boxes and personal facts (veteran, citizenship, age...) are ticked only if the user ticked the same one before.
+- **Agreement boxes** ("I agree", "I certify"), also as a dropdown or Yes/No question, are never answered or saved, only outlined: the user must read and accept them on every form. Marketing boxes and personal facts (veteran, citizenship, age...) are ticked only if the user ticked the same one before.
 - **Long answers** (text areas) are filled only on the site where they were written.
 - **Skip file uploads** in MVP. Highlight them so the user attaches the resume manually.
 - **All data stays local.** No fetch/XHR to any remote host.

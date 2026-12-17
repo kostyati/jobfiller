@@ -49,7 +49,7 @@ const isSigningDate = (label) =>
     normalize(label).replace(/’/g, "'").replace(/: (month|day|year)$/, '')
   );
 
-const CONSENT = /\b(i|we) (\w+ ){0,2}(agree|certify|acknowledge|consent|accept|confirm|understand|attest|declare|authorize)\b|\b(terms (and|&|of)|privacy (policy|notice|statement))/i;
+const CONSENT = /\b(i|we) (\w+ ){0,2}(agree|certify|acknowledge|consent|accept|confirm|understand|attest|declare|authorize)\b|\bdo you (\w+ ){0,2}(agree|certify|acknowledge|consent|attest)\b|\baccept (\w+ ){0,3}(terms|conditions|policy|agreement)\b|\b(terms (and|&|of)|privacy (policy|notice|statement))/i;
 const isConsent = (text) => CONSENT.test(text || '');
 
 const MARKETING = /\b(marketing|newsletters?|promotion\w*|sms|text messages?|texts|whatsapp|job alerts?|talent (community|network|pool)|future (opportunit\w+|openings|roles|positions|jobs)|third[- ]part(y|ies)|receive (\w+ ){0,3}(emails?|updates|communications?|news))\b/i;
@@ -66,6 +66,15 @@ function isAgreement(text) {
   return isConsent(text) && !isPersonalFact(text) && !MARKETING.test(text);
 }
 
+// The same for a question with answers to choose from: "I agree" may be one of the answers.
+// A bare "Agree" counts only next to one other answer, because surveys use it on a longer scale.
+function isAgreementChoice(question, options) {
+  if (isAgreement(question)) return true;
+  const short = options.length === 2 && options.some((o) => /^(yes,? )?(agreed?|accept(ed)?|acknowledged?|consent)$/i.test(cleanLabel(o)));
+  return options.some((o) => isConsent(o) && isAgreement(`${question} ${o}`)) ||
+    (short && isAgreement(`${question} I agree`));
+}
+
 // Buttons that finish a page. Only used to notice the user's own click, never to press them.
 const isFinishButton = (text) =>
   /\b(next|continue|save|submit|review|apply)\b/i.test(text || '') && collapse(text).length <= 40;
@@ -73,7 +82,7 @@ const isFinishButton = (text) =>
 if (typeof module !== 'undefined') {
   module.exports = {
     cleanLabel, normalize, fieldKey, hasRequiredMark, splitIdentifier,
-    isSensitive, isSearch, isSigningDate, isAgreement, isFinishButton,
+    isSensitive, isSearch, isSigningDate, isAgreement, isAgreementChoice, isFinishButton,
     isGenericLabel, isGeneratedId,
   };
 }

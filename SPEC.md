@@ -77,8 +77,8 @@ That's it. No other screens.
 - "Date" / "Today's date" / signature date: filled with today's date, never remembered.
 - Availability dates ("Available to start", "Earliest start date"): filled with today's date, or with the user's own date while it is still ahead. One date is shared by all sites and written in each field's format (from its type, or a hint such as `MM/DD/YYYY`). On Workday all boxes of a date are typed digit by digit in one go, because Workday rejects a date that is left half entered; a date with an unknown part is not filled, and one the page rejects is taken out again. If the user clears it, it stays empty on that site. A plain "Start date" is a normal question, because in work history it means a past job.
 
-### Agreement checkboxes
-- "I agree / certify / acknowledge..." boxes are never ticked or saved, even if the user ticked the same one before. They get an orange outline, so the user reads and accepts the terms on every form.
+### Agreements
+- "I agree / certify / acknowledge..." boxes are never ticked or saved, even if the user ticked the same one before. The same goes for dropdowns and Yes/No questions that ask for agreement, by their question or by an "I agree" answer. They get an orange outline, so the user reads and accepts the terms on every form.
 - Marketing boxes (emails, texts, talent community) are ticked only if the user ticked the same one before.
 - Personal facts ("I certify that I am a veteran / 18 / authorized to work") are never assumed; they follow the user's earlier answer.
 - If the user unticks a box, that is remembered.

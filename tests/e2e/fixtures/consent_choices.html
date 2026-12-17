@@ -1,0 +1,16 @@
+<!DOCTYPE html><title>Agreements as dropdowns and radio buttons</title>
+<form onsubmit="return false">
+  <p><label for="terms">Do you agree to the Terms of Use?</label>
+    <select id="terms"><option value="">Select...</option><option>Yes</option><option>No</option></select></p>
+  <p><label for="statement">Applicant statement</label>
+    <select id="statement"><option value="">Select...</option><option>I agree</option><option>I do not agree</option></select></p>
+  <fieldset><legend>Do you certify that your answers are true?</legend>
+    <label><input type="radio" name="certify" id="certify" value="1"> Yes</label>
+    <label><input type="radio" name="certify" value="0"> No</label></fieldset>
+  <fieldset><legend>Can you travel?</legend>
+    <label><input type="radio" name="travel" id="travel" value="1"> Yes</label>
+    <label><input type="radio" name="travel" value="0"> No</label></fieldset>
+  <p><label for="team">I like working in a team</label>
+    <select id="team"><option value="">Select...</option><option>Disagree</option><option>Neutral</option><option>Agree</option></select></p>
+  <button>Submit</button>
+</form>

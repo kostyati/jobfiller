@@ -148,6 +148,30 @@ def test_agreements_are_left_to_the_user(ext):
     assert page.evaluate("window.submitted") is None
 
 
+def test_agreements_as_dropdowns_and_radios(ext):
+    ext.enable("acme.test")
+    # Saved by an older version, which did keep them.
+    ext.save("acme.test", {"applicant statement|select": "I agree", "do you agree to the terms of use?|select": "Yes"})
+    page = ext.open("acme.test", "consent_choices.html")
+    mark(page, "#terms", "todo")
+    mark(page, "#statement", "todo")
+    choose(page, "#terms", "Yes")
+    choose(page, "#statement", "I agree")
+    choose(page, "#team", "Agree")
+    page.locator("#certify").click()
+    page.locator("#travel").click()
+    page.get_by_role("button", name="Submit").click()
+    page.wait_for_timeout(500)
+    assert not any("certify" in key for key in ext.answers("acme.test"))
+
+    page = ext.open("acme.test", "consent_choices.html")
+    expect(page.locator("#travel")).to_be_checked()
+    expect(page.locator("#team")).to_have_value("Agree")
+    expect(page.locator("#terms")).to_have_value("")
+    expect(page.locator("#statement")).to_have_value("")
+    expect(page.locator("#certify")).not_to_be_checked()
+
+
 def test_react_style_inputs(ext):
     ext.enable("acme.test")
     ext.save("acme.test", {"first name|text": "Alex", "referral code|text": "R1"})
